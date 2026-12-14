@@ -161,7 +161,7 @@
             </ul>
             <h2 style="margin-top: 1.4rem;">Start here</h2>
             <ul>
-              <li><a href="/#checkup">Free 38-point checkup</a></li>
+              <li><a href="/#checkup">Free website review</a></li>
               <li><a href={`tel:${AGENCY_CONTACT.phone}`}>{AGENCY_CONTACT.phoneDisplay}</a></li>
               <li><a href={`mailto:${AGENCY_CONTACT.email}`}>{AGENCY_CONTACT.email}</a></li>
             </ul>
