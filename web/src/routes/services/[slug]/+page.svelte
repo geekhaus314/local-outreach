@@ -161,7 +161,7 @@
             </ul>
             <h2 style="margin-top: 1.4rem;">Start here</h2>
             <ul>
-              <li><a href="/#checkup">Free 38-point checkup</a></li>
+              <li><a href="/#checkup">Free website review</a></li>
               <li><a href={`tel:${AGENCY_CONTACT.phone}`}>{AGENCY_CONTACT.phoneDisplay}</a></li>
               <li><a href={`mailto:${AGENCY_CONTACT.email}`}>{AGENCY_CONTACT.email}</a></li>
             </ul>
@@ -192,7 +192,7 @@
         <div class={styles.contactBand}>
           <div>
             <h2>Not sure this is the right service?</h2>
-            <p>The free checkup tells you what the site actually needs.</p>
+            <p>The free initial review helps identify the most useful next step.</p>
           </div>
           <div class={styles.actions}>
             <a class={styles.button} href="/#checkup">Request the free checkup</a>

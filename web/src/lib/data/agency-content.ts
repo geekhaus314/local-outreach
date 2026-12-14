@@ -29,12 +29,12 @@ export const agencyServices: AgencyService[] = [
 		shortName: 'Website audit',
 		summary: 'A measured, plain-language report on what is broken and what to fix first.',
 		description:
-			'The free checkup runs the same automated checks used on every project. You get the findings in plain language, ordered by what is costing you customers, with no obligation to hire anyone.',
+			'The free checkup is a manual review of your public website. I look at the key pages, mobile experience, contact path, and visible search basics, then explain the highest-priority opportunities in plain language. It is a practical first review, not a guarantee of rankings or a substitute for a full technical audit.',
 		audience: 'Owners who suspect the site is quiet but do not know why.',
 		deliverables: [
-			'38 automated checks on the live site',
+			'Manual review of key pages, mobile usability, contact paths, and visible search basics',
 			'Findings written in plain language, not jargon',
-			'A priority order: fix this first, then this',
+			'A prioritized list of practical fixes and opportunities',
 			'A clear answer on whether repair or rebuild makes sense'
 		],
 		outcomes: ['You know what is wrong before spending money on a fix.']
@@ -247,7 +247,7 @@ export const agencyPackages: AgencyPackage[] = [
 		name: 'Checkup and repair',
 		bestFor: 'A site that exists but is broken, slow, or missing a contact path.',
 		includes: [
-			'38-point audit and plain-language findings',
+			'Manual website review and plain-language findings',
 			'Repair of the highest-priority failures',
 			'Mobile, contact, and metadata cleanup',
 			'A written summary of what changed'
@@ -297,12 +297,12 @@ export const agencyFaqs: AgencyFaq[] = [
 	{
 		question: 'What do I get from the free checkup?',
 		answer:
-			'Your live site goes through 38 automated checks. You get the findings in plain language, ordered by what is costing you customers, plus a clear recommendation on repair versus rebuild. There is no obligation to hire anyone.'
+			'I manually review your public website, focusing on the key pages, mobile experience, contact path, and visible search basics. You get a plain-language summary of the biggest issues and what I would address first. There is no obligation to hire anyone.'
 	},
 	{
 		question: 'How long does the checkup take?',
 		answer:
-			'Most checkups are reviewed within two business days. If your site needs a deeper manual look, I will tell you before doing it.'
+			'I aim to send the initial review within two business days. If a deeper technical investigation is needed, I will explain the scope before doing additional work.'
 	},
 	{
 		question: 'Do I need to understand the technical side?',

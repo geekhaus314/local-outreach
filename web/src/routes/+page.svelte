@@ -16,19 +16,19 @@
   {#if data.tenant}
     <title>{data.tenant.seo.title}</title>
   {:else if showLanding}
-    <title>Website checkup and repair in St. Louis | Web Rehab STL</title>
+    <title>St. Louis Website Repair, Design & Lead Generation | Web Rehab STL</title>
     <meta
       name="description"
-      content="Free website checkup for St. Louis contractors and small businesses. Plain report, fixed quotes, and a phone number that reaches a person."
+      content="Website repair, mobile-friendly redesign, and lead-generation improvements for St. Louis small businesses. Get a free, plain-English website review."
     />
     <meta name="robots" content="index, follow" />
     <link rel="canonical" href={`${AGENCY_CONTACT.url}/`} />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Web Rehab STL" />
-    <meta property="og:title" content="Website checkup and repair in St. Louis | Web Rehab STL" />
+    <meta property="og:title" content="St. Louis Website Repair, Design & Lead Generation | Web Rehab STL" />
     <meta
       property="og:description"
-      content="Send your site. Get a plain report. Fix it with us or keep the findings. Built for owners, not tech recruiters."
+      content="Practical website repairs, redesigns, and local search improvements for St. Louis businesses. Start with a free website review—no pressure."
     />
     <meta property="og:url" content={`${AGENCY_CONTACT.url}/`} />
     <meta property="og:image" content={`${AGENCY_CONTACT.url}/og.png`} />
@@ -36,10 +36,10 @@
     <meta property="og:image:height" content="630" />
     <meta property="og:image:type" content="image/png" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Website checkup and repair in St. Louis | Web Rehab STL" />
+    <meta name="twitter:title" content="St. Louis Website Repair, Design & Lead Generation | Web Rehab STL" />
     <meta
       name="twitter:description"
-      content="Free website checkup for St. Louis contractors and small businesses."
+      content="Website repair, redesign, and local search improvements for St. Louis small businesses."
     />
     <meta name="twitter:image" content={`${AGENCY_CONTACT.url}/og.png`} />
     <meta name="geo.region" content="US-MO" />
