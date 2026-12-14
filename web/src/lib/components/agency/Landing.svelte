@@ -79,11 +79,11 @@
   };
 
   const heroHeadline: HeroHeadline = {
-    text: 'We’ll tell you what’s wrong with your website — free.'
+    text: 'Your website should be bringing in business. Let’s find out what’s getting in the way.'
   };
 
   const heroSupport: HeroSupport = {
-    text: 'Send the address. Get a plain report. Fix it with us, or keep the report and go. No jargon, no sales drip.'
+    text: 'Get a practical review of your website, a clear list of the biggest issues, and an honest recommendation on what to fix first. No jargon. No pressure. No sales drip.'
   };
 
   const heroPrimaryCta: HeroPrimaryCta = {
@@ -97,7 +97,7 @@
   };
 
   const heroProofLine: HeroProofLine = {
-    text: 'Built for owners who need the phone to ring — not a stack lecture.'
+    text: 'Website repairs, rebuilds, and lead-generation improvements for St. Louis small businesses.'
   };
 
   const processStepSend: ProcessStep = {
@@ -109,13 +109,13 @@
   const processStepMeasure: ProcessStep = {
     number: '2',
     title: 'We check it',
-    body: 'Same checklist every time. Facts, not opinions.'
+    body: 'A real review of the pages, mobile experience, contact path, and visible search basics.'
   };
 
   const processStepReport: ProcessStep = {
     number: '3',
     title: 'You get the report',
-    body: 'Plain English. Yours to keep either way.'
+    body: 'A plain-English summary, usually within two business days. Yours to keep either way.'
   };
 
   const workStripHeading: WorkStripHeading = {
