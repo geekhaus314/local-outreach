@@ -192,7 +192,7 @@
         <div class={styles.contactBand}>
           <div>
             <h2>Not sure this is the right service?</h2>
-            <p>The free checkup tells you what the site actually needs.</p>
+            <p>The free initial review helps identify the most useful next step.</p>
           </div>
           <div class={styles.actions}>
             <a class={styles.button} href="/#checkup">Request the free checkup</a>
