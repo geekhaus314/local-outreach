@@ -143,10 +143,17 @@ def test_unreachable_fetch_is_not_automatically_a_dead_site():
     assert scored.pitch_facts == []
 
 
-def test_dead_when_redirects_to_other_business():
+def test_cross_domain_redirect_requires_human_confirmation():
     from scraper.audit import AuditResult
     a = AuditResult(url="https://a.com", reachable=True, health=10,
                     redirected_domain="b.com")
+    assert classify(lead(website="https://a.com"), a) == REVIEW_REQUIRED
+
+
+def test_positively_identified_other_business_remains_a_dead_site():
+    from scraper.audit import AuditResult
+    a = AuditResult(url="https://a.com", reachable=True, health=10,
+                    serves_other_business="Some Other Plumbing")
     assert classify(lead(website="https://a.com"), a) == DEAD_SITE
 
 
@@ -1040,8 +1047,8 @@ def test_block_page_yields_no_defect_claims(monkeypatch):
     assert r.needs_rehab is False, "a block page is not evidence of a bad site"
 
 
-def test_domain_serving_another_business_is_dead_not_healthy(monkeypatch):
-    """A plumber's domain still hosting a rival's blog scored as a healthy site."""
+def test_unconfirmed_page_identity_requires_review_not_an_accusation(monkeypatch):
+    """A name mismatch plus thin content is not proof the site belongs to a rival."""
     _mock_fetch(
         monkeypatch,
         "<html><head><title>Riverside Plumbing - My WordPress Blog</title></head>"
@@ -1049,8 +1056,9 @@ def test_domain_serving_another_business_is_dead_not_healthy(monkeypatch):
         final_url="http://acmeplumbing.com/",
     )
     r = audit_url("http://acmeplumbing.com/", "Acme Plumbing Company")
-    assert r.serves_other_business
-    assert classify(lead(name="Acme Plumbing Company", website="http://acmeplumbing.com/"), r) == DEAD_SITE
+    assert not r.serves_other_business
+    assert r.evidence.get("requires_human_review") is True
+    assert classify(lead(name="Acme Plumbing Company", website="http://acmeplumbing.com/"), r) == REVIEW_REQUIRED
 
 
 def test_matching_business_name_is_never_called_someone_elses(monkeypatch):
