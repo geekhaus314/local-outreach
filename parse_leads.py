@@ -486,6 +486,8 @@ def signature(channel: str) -> str:
 def email_subject(lead: Lead) -> str:
     """A subject the recipient can match to their own site, not a sales hook."""
     a = lead.audit
+    if lead.state == VERIFY:
+        return f"Quick question about {lead.name}'s website"
     if a and a.serves_other_business:
         return "Your web address is showing a different business"
     if a and (a.redirected_domain or a.is_parked):
@@ -504,6 +506,12 @@ def check_step(lead: Lead) -> str:
         return (
             f"Open {a.domain} in a normal browser. The automated request failed "
             f"({a.error or 'no response'}); do not assume the site is down."
+        )
+    if a and (a.redirected_domain or a.evidence.get("requires_human_review")):
+        return (
+            f"Open {lead.website or a.domain} in a normal browser. Confirm the "
+            "actual site identity, contact path, and current HTTP response before "
+            "making any website-specific claim."
         )
     if not lead.website:
         return (
@@ -536,6 +544,13 @@ def message(lead: Lead, channel: str) -> str:
     if lead.state == VERIFY:
         if a and (a.blocked or not a.reachable):
             reason = "an automated check could not verify the website"
+        elif a and a.redirected_domain:
+            reason = (
+                "the address redirects to another domain, which may be an "
+                "intentional domain change"
+            )
+        elif a and a.evidence.get("requires_human_review"):
+            reason = "the automated check found something that needs a manual browser check"
         elif not lead.website:
             reason = "the business listing did not include a website address"
         else:
