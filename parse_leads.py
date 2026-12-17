@@ -521,7 +521,21 @@ def message(lead: Lead, channel: str) -> str:
     price = f"Fixed price, you own the code. {proof}"
     lines: list[str] = []
 
-    if lead.state == EXPAND:
+    if lead.state == VERIFY:
+        if a and (a.blocked or not a.reachable):
+            reason = "an automated check could not verify the website"
+        elif not lead.website:
+            reason = "the business listing did not include a website address"
+        else:
+            reason = "I have a website address on file but have not verified its current state"
+        lines.append(
+            f"Hi -- {SENDER} here, I build websites out of {SENDER_CITY}. "
+            f"I was checking the web address for {lead.name}, but {reason}. "
+            "I don't want to assume there's a problem."
+        )
+        lines.append("Could you confirm the best website address to use?")
+
+    elif lead.state == EXPAND:
         # The hardest one to write honestly. There is no fault to point at, so
         # the message says so first -- credibility with a business that already
         # has a good site is worth more than the deal.
@@ -1034,6 +1048,20 @@ def call_opener(lead: Lead) -> str:
     "read the message."""
     a = lead.audit
     who = "owner" if "Owner" in get(lead.row, "Decision Maker", "Owner") else "owner"
+    if lead.state == VERIFY:
+        if a and (a.blocked or not a.reachable):
+            reason = "an automated check could not verify the website"
+        elif not lead.website:
+            reason = "the business listing did not include a website address"
+        else:
+            reason = "I have a website address on file but have not verified its current state"
+        return "\n".join([
+            f"'Hi -- is this the {who}? {SENDER} here, I build websites out of {SENDER_CITY}.'",
+            "",
+            f"'I was checking the web address for {lead.name}, but {reason}. "
+            "I don't want to assume there's a problem. Could you confirm the "
+            "best website address to use?'",
+        ])
     if a and a.serves_other_business:
         return "\n".join([
             f"'Hi -- is this the owner? My name's {SENDER}, I build websites out "
