@@ -502,28 +502,29 @@ def audit_url(url: str, business_name: str = "") -> AuditResult:
     if not title:
         res.findings.append(
             Finding("NO_TITLE", "No page title", 30, "<title> missing or empty",
-                    "Your homepage has no title text, so Google can't tell what "
-                    "the page is about.")
+                    "I didn't find a non-empty title element in the HTML response; "
+                    "search engines may use other signals or page content for a result title.")
         )
     elif len(title) < 15:
         res.findings.append(
             Finding("THIN_TITLE", "Very short title", 12, f"Title is only {len(title)} chars",
-                    "Your page title is so short it tells search engines almost "
-                    "nothing about the business.")
+                    f"The page title returned by the server is only {len(title)} "
+                    "characters; review whether it clearly identifies the business.")
         )
 
     if not desc:
         res.findings.append(
             Finding("NO_META_DESC", "No meta description", 15,
                     "No <meta name=description>",
-                    "Your site has no meta description, so Google invents the text "
-                    "it shows under your listing in search results.")
+                    "I didn't find a meta description in the HTML response; search "
+                    "engines may generate snippets from page content.")
         )
     elif len(desc) < 50:
         res.findings.append(
             Finding("THIN_META_DESC", "Weak meta description", 8,
                     f"Description is only {len(desc)} chars",
-                    "Your meta description is too short to persuade anyone to click.")
+                    f"The meta description returned is {len(desc)} characters; "
+                    "check whether it communicates the service clearly.")
         )
 
     # ---- mobile --------------------------------------------------------- #
@@ -540,16 +541,15 @@ def audit_url(url: str, business_name: str = "") -> AuditResult:
         if not has_viewport_tag:
             detail = "No <meta name=viewport> tag"
             quote = (
-                "Your site isn't set up for phones -- visitors on mobile see a "
-                "shrunken desktop page, and most of your customers will be "
-                "searching from one."
+                "I didn't find a standard mobile viewport declaration in the HTML response. "
+                "Verify the actual layout on a phone before treating this as a defect."
             )
             penalty = 55
         else:
             detail = f"Viewport tag omits width=device-width ({viewport[:60]})"
             quote = (
-                "Your viewport tag doesn't set width=device-width, so phones can "
-                "still render the full desktop layout instead of reflowing it."
+                "The viewport meta tag lacks width=device-width. Verify the actual layout "
+                "on a phone before treating this as a defect."
             )
             penalty = 30
         res.findings.append(
@@ -578,20 +578,21 @@ def audit_url(url: str, business_name: str = "") -> AuditResult:
 
     if legacy and not modern:
         res.findings.append(
-            Finding("LEGACY_STACK", "Outdated web technology", 35,
+            Finding("LEGACY_STACK", "Legacy technology marker detected", 0,
                     f"Legacy markers: {', '.join(legacy[:3])}",
-                    "Your site is built on very old web technology "
-                    f"({', '.join(legacy[:2])}), which is why it's slow and hard to "
-                    "update.")
+                    "Legacy technology markers were present in the HTML response. "
+                    "This alone does not establish performance, security, or "
+                    "maintenance problems.")
         )
 
     if res.load_ms and res.load_ms > 3000:
         sev = 40 if res.load_ms > 5000 else 20
         res.findings.append(
-            Finding("SLOW", "Slow load time", sev,
-                    f"Time to first byte {res.load_ms}ms",
-                    f"Your site took {res.load_ms / 1000:.1f}s to respond. Most "
-                    "people leave a page that slow in under 3 seconds.")
+            Finding("SLOW", "Slow server response", sev,
+                    f"Response headers returned in {res.load_ms}ms",
+                    f"The server took {res.load_ms / 1000:.1f}s to return response "
+                    "headers for this request; this is not a full browser page-load "
+                    "measurement.")
         )
 
     # ---- contact & booking paths --------------------------------------- #
@@ -625,18 +626,18 @@ def audit_url(url: str, business_name: str = "") -> AuditResult:
         )
     elif has_phone and not has_form and not has_booking:
         res.findings.append(
-            Finding("NO_BOOKING", "Phone-only, cannot book or request online", 50,
-                    "Has tel: but no form and no booking",
-                    "Your site is a phone call. There's no form or booking button, "
-                    "so anyone who wants to request a job after hours has nothing "
-                    "to click and just bounces.")
+            Finding("NO_BOOKING", "No online booking marker detected", 0,
+                    "Has tel: but no form or booking marker in fetched HTML",
+                    "I didn't find an online booking marker in the HTML response; "
+                    "a phone call or external booking tool may already be the "
+                    "intended contact path.")
         )
     elif has_form and not has_booking:
         res.findings.append(
-            Finding("NO_BOOKING", "No online scheduling", 25,
-                    "Contact form but no scheduling",
-                    "Your site has a contact form but no way to book or request a "
-                    "slot directly.")
+            Finding("NO_BOOKING", "No online scheduling marker detected", 0,
+                    "Contact form found; no scheduling marker in fetched HTML",
+                    "I didn't find an online scheduling marker in the HTML response; "
+                    "a contact form may be the right request path for this business.")
         )
 
 
@@ -708,10 +709,11 @@ def audit_url(url: str, business_name: str = "") -> AuditResult:
         res.evidence["emails"] = [c.address for c in emails]
     if text_len < 200 and not res.is_parked:
         res.findings.append(
-            Finding("THIN_CONTENT", "Almost no content", 30,
+            Finding("THIN_CONTENT", "Little visible text in fetched HTML", 30,
                     f"Only ~{text_len} characters of visible text",
-                    "Your homepage is essentially empty -- there isn't enough text "
-                    "on it for Google to rank you for anything.")
+                    f"The fetched HTML contains only about {text_len} characters of "
+                    "visible text. A client-rendered page may add content after "
+                    "JavaScript runs, so verify in a browser.")
         )
 
     if "lorem ipsum" in vis_low:
@@ -752,17 +754,17 @@ def audit_url(url: str, business_name: str = "") -> AuditResult:
     res.evidence["has_analytics"] = has_analytics
     if not has_analytics:
         res.findings.append(
-            Finding("NO_ANALYTICS", "No analytics installed", 12,
-                    "No GA/GTM/Clarity/Hotjar markers found",
-                    "Your site has no analytics installed, so you have no idea how "
-                    "many people are actually looking at it.")
+            Finding("NO_ANALYTICS", "No common analytics marker detected", 0,
+                    "No common analytics marker found in fetched HTML",
+                    "I didn't find a common analytics marker in the HTML response. "
+                    "Server-side or externally injected analytics may not appear there.")
         )
     if not res.evidence.get("modern_stack") and not legacy and not has_analytics:
         res.findings.append(
-            Finding("BARE_BONES", "No analytics and no modern tooling", 10,
-                    "No analytics, no known framework, no legacy markers either",
-                    "There's no analytics on your site, so you can't see how many "
-                    "people visit or where they click.")
+            Finding("BARE_BONES", "No common analytics or framework markers", 0,
+                    "No common analytics or modern-framework markers in fetched HTML",
+                    "The HTML response contains no common analytics or modern-framework "
+                    "marker; this does not establish that the site lacks those tools.")
         )
 
     # ---- stale copyright ------------------------------------------------ #
@@ -777,11 +779,10 @@ def audit_url(url: str, business_name: str = "") -> AuditResult:
         res.evidence["copyright_year"] = newest
         if age >= 2:
             res.findings.append(
-                Finding("STALE_COPYRIGHT", "Outdated copyright year", 18,
+                Finding("STALE_COPYRIGHT", "Older copyright year in footer", 0,
                         f"Newest copyright year on site is {newest}",
-                        f"The newest copyright date anywhere on your site is "
-                        f"{newest} -- which tells people the site hasn't been "
-                        "touched in a while.")
+                        f"The footer shows copyright {newest}; this alone doesn't "
+                        "establish that the site or its content is outdated.")
             )
 
     # ---- reviews / trust widgets ---------------------------------------- #
@@ -789,10 +790,11 @@ def audit_url(url: str, business_name: str = "") -> AuditResult:
     res.evidence["has_reviews_widget"] = has_reviews_widget
     if not has_reviews_widget and not modern:
         res.findings.append(
-            Finding("NO_PROOF", "No reviews or trust signals on site", 20,
-                    "No review widget or trust badge detected",
-                    "Your site shows no Google reviews or trust badges, so visitors "
-                    "get no reassurance before they call you.")
+            Finding("NO_PROOF", "No third-party review widget detected", 0,
+                    "No common review-widget marker found in fetched HTML",
+                    "I didn't find a third-party review widget in the HTML response; "
+                    "that does not mean the business lacks customer reviews or "
+                    "trust signals elsewhere on the site.")
         )
 
     res.evidence["image_count"] = len(re.findall(r"<img\b", html, re.I))
