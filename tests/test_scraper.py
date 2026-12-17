@@ -781,7 +781,7 @@ def test_optional_growth_signals_do_not_make_a_working_site_need_rehab(monkeypat
     assert result.needs_rehab is False
     assert result.health >= 95
     assert result.evidence["quality_penalty"] == 0
-    assert result.evidence["opportunity_penalty"] > 0
+    assert result.evidence["opportunity_signal_count"] >= 3
 
 
 def test_missing_mobile_viewport_remains_a_material_site_defect(monkeypatch):
