@@ -1034,6 +1034,51 @@ def test_hold_and_drop_leads_do_not_render_outreach_drafts():
     assert "copy this" not in dropped_report
 
 
+def test_missing_contact_markers_require_browser_verification(monkeypatch):
+    from scraper.scoring import score_lead
+
+    html = (
+        "<html><head><title>Acme Plumbing Services</title>"
+        '<meta name="description" content="Acme Plumbing provides plumbing and drain '
+        'services throughout the St. Louis area with experienced technicians.">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        "</head><body>"
+        + "<p>Acme Plumbing provides residential and commercial plumbing, drain "
+        "cleaning, water heater service, leak repairs, and scheduled maintenance.</p>" * 35
+        + "</body></html>"
+    )
+    _mock_fetch(monkeypatch, html)
+    audit = audit_url("https://acmeplumbing.com/", "Acme Plumbing Services")
+    assert audit.evidence.get("requires_human_review") is True
+    assert "client-rendered" in audit.evidence.get("review_reason", "")
+    assert audit.quotes(3) == []
+    assert "REVIEW REQUIRED" in audit.summary_line()
+
+    scored = score_lead(lead(website="https://acmeplumbing.com/"), audit)
+    assert scored.classification == REVIEW_REQUIRED
+    assert scored.opportunity == 0
+    assert scored.site_health is None
+
+
+def test_single_http_error_requires_confirmation_not_automatic_rehab():
+    from scraper.audit import AuditResult
+
+    audit = AuditResult(
+        url="https://acmeplumbing.com/",
+        reachable=True,
+        status=500,
+        health=20,
+        needs_rehab=True,
+        evidence={
+            "requires_human_review": True,
+            "review_reason": "a single request returned HTTP 500",
+        },
+    )
+    assert classify(lead(website="https://acmeplumbing.com/"), audit) == REVIEW_REQUIRED
+    assert "REVIEW REQUIRED" in audit.summary_line()
+    assert audit.quotes(3) == []
+
+
 def test_block_page_yields_no_defect_claims(monkeypatch):
     """A WAF stub used to be audited as the business's homepage.
 
