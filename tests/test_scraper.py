@@ -139,6 +139,7 @@ def test_unreachable_fetch_is_not_automatically_a_dead_site():
     scored = score_lead(lead(website="https://example.com"), audit)
     assert scored.classification == REVIEW_REQUIRED
     assert scored.opportunity == 0
+    assert scored.site_health is None
     assert scored.pitch_facts == []
 
 
