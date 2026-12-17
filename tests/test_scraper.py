@@ -815,6 +815,28 @@ def test_failed_automated_fetch_is_inconclusive_and_cannot_be_sent(monkeypatch):
     assert queued.fact == ""
 
 
+def test_inconclusive_fetch_draft_makes_no_website_defect_claim(monkeypatch):
+    from scraper import audit as audit_mod
+    from parse_leads import message
+
+    class FailedPage:
+        html = ""
+        status = None
+        final_url = "https://acmeplumbing.com/"
+        elapsed_ms = 5000
+        error = "request timed out"
+
+    monkeypatch.setattr(audit_mod, "fetch_page", lambda url: FailedPage())
+    result = audit_url("https://acmeplumbing.com/", "Acme Plumbing")
+    queued = Lead(_row(), result, True)
+    queued.classify()
+    draft = message(queued, "text").lower()
+    assert "couldn't complete an automated check" in draft
+    assert "isn't loading" not in draft
+    assert "doesn't load" not in draft
+    assert "there were a few problems" not in draft
+
+
 def test_block_page_yields_no_defect_claims(monkeypatch):
     """A WAF stub used to be audited as the business's homepage.
 
