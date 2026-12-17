@@ -316,7 +316,8 @@ class Lead:
 
         Falls back to `fact` where there is no quote to prefer: the parked,
         unreachable and wrong-business branches are already sentences, and a
-        finding with no quote means the detail is all there is.
+        finding with no quote means the detail is all there is. An
+        inconclusive fetch has no prospect-facing fact at all.
         """
         a = self.audit
         if not a or not a.findings:
