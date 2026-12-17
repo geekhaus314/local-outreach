@@ -289,14 +289,14 @@ class Lead:
                 f"{a.domain} loads a page for a different business, titled "
                 f"\"{a.serves_other_business}\""
             )
-        if a and a.redirected_domain:
-            return f"{a.domain} redirects away from your business"
         if a and a.is_parked:
             return f"{a.domain} is a parked placeholder page"
-        # A timeout, connection failure, or automated block is not proof
-        # that the business website is down. It creates a review task, not a
-        # sendable fact.
-        if a and (a.blocked or not a.reachable):
+        # An automated block, failed fetch, cross-domain redirect, or ambiguous
+        # identity/contact observation is not a prospect-facing fact.
+        if a and (
+            a.blocked or not a.reachable or a.redirected_domain
+            or a.evidence.get("requires_human_review")
+        ):
             return ""
         if a and a.findings:
             quality_findings = [
@@ -327,8 +327,13 @@ class Lead:
         a = self.audit
         if not a or not a.findings:
             return self.fact
-        if a.serves_other_business or a.redirected_domain or a.is_parked or a.blocked or not a.reachable:
+        if a.serves_other_business or a.is_parked:
             return self.fact
+        if (
+            a.redirected_domain or a.blocked or not a.reachable
+            or a.evidence.get("requires_human_review")
+        ):
+            return ""
         quality_findings = [
             finding for finding in a.findings
             if finding.code in QUALITY_SCORE_CODES
@@ -345,6 +350,7 @@ class Lead:
         return bool(
             a and a.reachable and not a.blocked and not a.serves_other_business
             and not a.redirected_domain and not a.is_parked
+            and not a.evidence.get("requires_human_review")
             and not a.needs_rehab
         )
 
@@ -398,20 +404,26 @@ class Lead:
             ]
             return
 
-        if self.audit and (self.audit.blocked or not self.audit.reachable):
+        if self.audit and not (
+            self.audit.is_parked or self.audit.serves_other_business
+        ) and (
+            self.audit.blocked or not self.audit.reachable
+            or self.audit.redirected_domain
+            or self.audit.evidence.get("requires_human_review")
+        ):
             self.state = VERIFY
-            if self.audit.blocked:
+            if self.audit.blocked or not self.audit.reachable:
                 self.notes.append(
-                    f"{self.audit.domain} refused an automated request "
-                    f"(HTTP {self.audit.status}). Open it in a browser before you "
-                    f"claim anything about it."
+                    f"The automated check could not verify {self.audit.domain} "
+                    f"({self.audit.error or self.audit.status or 'no response'}). "
+                    "Open it in a normal browser; do not describe the site as down."
                 )
             else:
                 self.notes.append(
-                    f"The automated check could not verify {self.audit.domain} "
-                    f"({self.audit.error or 'no response'}). Open it in a normal "
-                    "browser; do not describe the site as down unless that check "
-                    "also fails."
+                    self.audit.evidence.get(
+                        "review_reason",
+                        "The automated audit found an item that needs a manual browser check.",
+                    )
                 )
             return
 
