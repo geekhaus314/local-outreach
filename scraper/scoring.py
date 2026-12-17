@@ -320,7 +320,7 @@ def score_lead(
         opportunity=opp,
         need_score=need,
         value_score=value,
-        site_health=audit.health if audit else None,
+        site_health=None if cls == REVIEW_REQUIRED else (audit.health if audit else None),
         rating=raw.rating,
         review_count=raw.review_count,
         audit_summary=summary,
