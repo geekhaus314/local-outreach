@@ -49,7 +49,7 @@ ROOT = Path(__file__).resolve().parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scraper.audit import AuditResult, audit_url  # noqa: E402
+from scraper.audit import AuditResult, QUALITY_SCORE_CODES, audit_url  # noqa: E402
 from scraper.persona import Persona  # noqa: E402
 
 CSV_PATH = ROOT / "leads.csv"
@@ -289,17 +289,23 @@ class Lead:
                 f"{a.domain} loads a page for a different business, titled "
                 f"\"{a.serves_other_business}\""
             )
-        if a and a.redirected_domain:
-            return f"{a.domain} redirects away from your business"
         if a and a.is_parked:
             return f"{a.domain} is a parked placeholder page"
-        if a and not a.reachable:
-            return f"{a.domain} does not load"
-        if a and a.blocked:
-            return f"{a.domain} would not load for an automated request"
+        # An automated block, failed fetch, cross-domain redirect, or ambiguous
+        # identity/contact observation is not a prospect-facing fact.
+        if a and (
+            a.blocked or not a.reachable or a.redirected_domain
+            or a.evidence.get("requires_human_review")
+        ):
+            return ""
         if a and a.findings:
-            top = max(a.findings, key=lambda f: f.penalty)
-            return top.detail
+            quality_findings = [
+                finding for finding in a.findings
+                if finding.code in QUALITY_SCORE_CODES
+            ]
+            if quality_findings:
+                top = max(quality_findings, key=lambda finding: finding.penalty)
+                return top.detail
         return ""
 
     @property
@@ -315,14 +321,26 @@ class Lead:
 
         Falls back to `fact` where there is no quote to prefer: the parked,
         unreachable and wrong-business branches are already sentences, and a
-        finding with no quote means the detail is all there is.
+        finding with no quote means the detail is all there is. An
+        inconclusive fetch has no prospect-facing fact at all.
         """
         a = self.audit
         if not a or not a.findings:
             return self.fact
-        if a.serves_other_business or a.redirected_domain or a.is_parked or a.blocked or not a.reachable:
+        if a.serves_other_business or a.is_parked:
             return self.fact
-        top = max(a.findings, key=lambda f: f.penalty)
+        if (
+            a.redirected_domain or a.blocked or not a.reachable
+            or a.evidence.get("requires_human_review")
+        ):
+            return ""
+        quality_findings = [
+            finding for finding in a.findings
+            if finding.code in QUALITY_SCORE_CODES
+        ]
+        if not quality_findings:
+            return self.fact
+        top = max(quality_findings, key=lambda finding: finding.penalty)
         quote = (top.quote or "").strip()
         return friendly(quote) if quote else self.fact
 
@@ -332,6 +350,7 @@ class Lead:
         return bool(
             a and a.reachable and not a.blocked and not a.serves_other_business
             and not a.redirected_domain and not a.is_parked
+            and not a.evidence.get("requires_human_review")
             and not a.needs_rehab
         )
 
@@ -385,13 +404,27 @@ class Lead:
             ]
             return
 
-        if self.audit and self.audit.blocked:
+        if self.audit and not (
+            self.audit.is_parked or self.audit.serves_other_business
+        ) and (
+            self.audit.blocked or not self.audit.reachable
+            or self.audit.redirected_domain
+            or self.audit.evidence.get("requires_human_review")
+        ):
             self.state = VERIFY
-            self.notes.append(
-                f"{self.audit.domain} refused an automated request "
-                f"(HTTP {self.audit.status}). Open it in a browser before you "
-                f"claim anything about it."
-            )
+            if self.audit.blocked or not self.audit.reachable:
+                self.notes.append(
+                    f"The automated check could not verify {self.audit.domain} "
+                    f"({self.audit.error or self.audit.status or 'no response'}). "
+                    "Open it in a normal browser; do not describe the site as down."
+                )
+            else:
+                self.notes.append(
+                    self.audit.evidence.get(
+                        "review_reason",
+                        "The automated audit found an item that needs a manual browser check.",
+                    )
+                )
             return
 
         if self.healthy or self.cls == "HAS_DECENT_SITE":
@@ -408,22 +441,10 @@ class Lead:
 
         if not self.website:
             self.state = VERIFY
-            if "overpass" in self.sources:
-                self.notes.append(
-                    "no site on the record, and the record is a free OpenStreetMap "
-                    "extract where a missing website tag usually means nobody filled "
-                    "it in, not that there is no site"
-                )
-            elif "gmaps" in self.sources:
-                self.notes.append(
-                    "no site on their Google Maps listing (scraped record). A missing "
-                    "website in Google Maps usually means they have none, but worth "
-                    "one confirmation search before sending"
-                )
-            else:
-                self.notes.append(
-                    "no site on record; confirm with one search before sending"
-                )
+            self.notes.append(
+                "The source record did not include a website URL. Confirm the "
+                "business's actual web presence before treating this as a website gap."
+            )
             return
 
         self.state = HOLD
@@ -465,10 +486,12 @@ def signature(channel: str) -> str:
 def email_subject(lead: Lead) -> str:
     """A subject the recipient can match to their own site, not a sales hook."""
     a = lead.audit
+    if lead.state == VERIFY:
+        return f"Quick question about {lead.name}'s website"
     if a and a.serves_other_business:
         return "Your web address is showing a different business"
-    if a and (a.redirected_domain or a.is_parked or not a.reachable):
-        return "Your website isn't loading"
+    if a and (a.redirected_domain or a.is_parked):
+        return "Your web address may be misdirected"
     if lead.state == EXPAND:
         return f"One idea for {lead.name}'s site"
     return f"Quick question about {lead.name}'s website"
@@ -479,11 +502,27 @@ def check_step(lead: Lead) -> str:
     a = lead.audit
     if a and a.blocked:
         return f"Open {a.domain} in a normal browser. If it looks broken there, send."
+    if a and not a.reachable:
+        return (
+            f"Open {a.domain} in a normal browser. The automated request failed "
+            f"({a.error or 'no response'}); do not assume the site is down."
+        )
+    if a and (a.redirected_domain or a.evidence.get("requires_human_review")):
+        return (
+            f"Open {lead.website or a.domain} in a normal browser. Confirm the "
+            "actual site identity, contact path, and current HTTP response before "
+            "making any website-specific claim."
+        )
     if not lead.website:
         return (
             f"Search \"{lead.name} {lead.address or lead.phone}\" in a browser. "
             f"If there is genuinely no site of their own, send. If there is one, "
             f"the pitch is wrong and this lead is a different conversation."
+        )
+    if not a:
+        return (
+            f"Open {lead.website} in a normal browser and complete a fresh audit "
+            "before drafting any website-specific claim."
         )
     return f"Re-open {lead.website} and confirm the finding above still holds."
 
@@ -502,7 +541,28 @@ def message(lead: Lead, channel: str) -> str:
     price = f"Fixed price, you own the code. {proof}"
     lines: list[str] = []
 
-    if lead.state == EXPAND:
+    if lead.state == VERIFY:
+        if a and (a.blocked or not a.reachable):
+            reason = "an automated check could not verify the website"
+        elif a and a.redirected_domain:
+            reason = (
+                "the address redirects to another domain, which may be an "
+                "intentional domain change"
+            )
+        elif a and a.evidence.get("requires_human_review"):
+            reason = "the automated check found something that needs a manual browser check"
+        elif not lead.website:
+            reason = "the business listing did not include a website address"
+        else:
+            reason = "I have a website address on file but have not verified its current state"
+        lines.append(
+            f"Hi -- {SENDER} here, I build websites out of {SENDER_CITY}. "
+            f"I was checking the web address for {lead.name}, but {reason}. "
+            "I don't want to assume there's a problem."
+        )
+        lines.append("Could you confirm the best website address to use?")
+
+    elif lead.state == EXPAND:
         # The hardest one to write honestly. There is no fault to point at, so
         # the message says so first -- credibility with a business that already
         # has a good site is worth more than the deal.
@@ -514,8 +574,9 @@ def message(lead: Lead, channel: str) -> str:
         if gap:
             lines.append(gap)
         lines.append(
-            f"I build and rebuild sites like this for {trade} -- the work I do is "
-            f"mostly the part your current site isn't doing yet. {price}"
+            f"I build and improve websites for {trade}, focusing on clear service "
+            f"information, a good mobile experience, and easy ways for customers "
+            f"to get in touch. {price}"
         )
         lines.append(
             "Worth 10 minutes to point out two or three specific things I'd change?"
@@ -590,11 +651,23 @@ def message(lead: Lead, channel: str) -> str:
             f"No cost to look at."
         )
 
-    elif a and (a.is_parked or not a.reachable):
+    elif a and (a.blocked or not a.reachable):
+        # Automated blocks and failed fetches cannot support a website-defect
+        # claim. The only safe draft is a neutral request to verify the URL.
+        lines.append(
+            f"Hi -- {SENDER} here, I build websites out of {SENDER_CITY}. I tried "
+            f"to check {a.domain}, but couldn't complete an automated check. "
+            "I don't want to assume there's a problem based on that alone."
+        )
+        lines.append(
+            "Could you confirm whether this is the best website address for "
+            f"{lead.name}?"
+        )
+
+    elif a and a.is_parked:
         lines.append(
             f"Hi -- {SENDER} here, I build websites out of {SENDER_CITY}. "
-            f"{a.domain} isn't loading for me -- anyone trying to look you up gets "
-            f"nothing."
+            f"{a.domain} is showing a parked placeholder page."
         )
         lines.append(
             f"I build fast one-page sites for {trade} with a form that texts you "
@@ -602,8 +675,12 @@ def message(lead: Lead, channel: str) -> str:
         )
         lines.append("Worth me mocking one up before you spend anything?")
 
-    elif a and a.findings:
-        top = max(a.findings, key=lambda f: f.penalty)
+    elif a and any(f.code in QUALITY_SCORE_CODES for f in a.findings):
+        quality_findings = [
+            finding for finding in a.findings
+            if finding.code in QUALITY_SCORE_CODES
+        ]
+        top = max(quality_findings, key=lambda finding: finding.penalty)
         lines.append(
             f"Hi -- {SENDER} here, I build websites out of {SENDER_CITY}. I opened "
             f"{a.domain} and {friendly(top.quote)}."
@@ -618,20 +695,25 @@ def message(lead: Lead, channel: str) -> str:
             f"first so you can see it before committing to anything."
         )
 
+    elif lead.website:
+        # A URL is on file, but no completed audit supports a claim about it.
+        lines.append(
+            f"Hi -- {SENDER} here, I build websites out of {SENDER_CITY}. I have "
+            f"{lead.website} on file for {lead.name}, but I haven't verified its "
+            "current state and don't want to make assumptions."
+        )
+        lines.append("Is that the right website address to use?")
+
     else:
-        # No site on the record. Cannot say "you have no website" yet -- see
-        # check_step -- so the message leads with what a site would do for them.
+        # The source record omitted a URL. Ask for confirmation instead of
+        # claiming that the business has no website.
         lines.append(
-            f"Hi -- {SENDER} here, I build websites out of {SENDER_CITY}. I searched "
-            f"for {lead.name} and couldn't turn up a website of your own, so anyone "
-            f"looking you up online gets a map pin and a phone number, nothing else."
+            f"Hi -- {SENDER} here, I build websites out of {SENDER_CITY}. The "
+            f"business listing I was reviewing didn't include a website address, "
+            "and I don't want to assume you don't have one."
         )
         lines.append(
-            f"I build fast one-page sites for {trade} with a form that sends the "
-            f"enquiry to you by text straight away. {price}"
-        )
-        lines.append(
-            f"Want me to mock one up first so you can see it before you decide?"
+            f"Is there a website you'd like customers to use for {lead.name}?"
         )
 
     body = "\n\n".join(lines)
@@ -674,38 +756,27 @@ def expansion_angle(lead: Lead) -> str:
         return ""
     ev = a.evidence
     if not ev.get("has_viewport"):
-        return "It doesn't render properly on a phone, which is where most of your customers start."
-    if ev.get("has_analytics") is False:
         return (
-            "There's no analytics on it, so there's no way to know which pages "
-            "are working and which aren't."
-        )
-    if ev.get("has_contact_form") is False and ev.get("has_phone"):
-        return (
-            "Every path on it ends in a phone call. There's no form, so anyone who "
-            "wants to get a quote after hours has nothing to fill in."
+            "I didn't find a standard mobile viewport declaration in the page "
+            "source I checked. I'd verify the actual phone layout before calling "
+            "that a problem."
         )
     load = a.load_ms
     if load and load > 2500:
         return (
-            f"It took {load / 1000:.1f} seconds to load for me. On a phone over "
-            f"mobile data, that's a lot of people leaving before it finishes."
+            f"The server took {load / 1000:.1f} seconds to send its first response "
+            "when I checked. That's a response-time sample, not a full page-load "
+            "measurement."
         )
     if not ev.get("og_title"):
         return (
-            "Links to it don't render a proper preview in Facebook or iMessage, "
-            "so your own posts about jobs look like bare links."
+            "I didn't find a standard Open Graph title tag in the page source; "
+            "social platforms may still fall back to the page title."
         )
     if ev.get("meta_og_image") is False:
-        # Title and description are there, only the picture is not, so a
-        # preview card does render -- just with no image in it. Calling that
-        # a bare link would be the same mistake the og_title branch made
-        # before its key was being read correctly: a claim the owner can
-        # disprove by sharing their own link.
         return (
-            "Your links carry a title and a description but no picture, so a "
-            "link to your site goes up on Facebook or in a text with no image "
-            "attached."
+            "I didn't find an Open Graph preview-image tag in the page source; "
+            "social platforms may still choose a fallback image."
         )
     return ""
 
@@ -953,6 +1024,11 @@ def render_lead(idx: int, lead: Lead) -> str:
             out.append(f"- {note}")
         out.append("")
 
+    if lead.state in (HOLD, DROP):
+        out.append("**No outreach draft**")
+        out.append("Resolve the blockers or remove this lead before contacting anyone.")
+        return "\n".join(out)
+
     # Email first: it does not interrupt the way a cold call does, and an
     # address here is one the business published on its own site. Text is the
     # fallback when there is no mailbox.
@@ -1004,6 +1080,27 @@ def call_opener(lead: Lead) -> str:
     "read the message."""
     a = lead.audit
     who = "owner" if "Owner" in get(lead.row, "Decision Maker", "Owner") else "owner"
+    if lead.state == VERIFY:
+        if a and (a.blocked or not a.reachable):
+            reason = "an automated check could not verify the website"
+        elif a and a.redirected_domain:
+            reason = (
+                "the address redirects to another domain, which may be an "
+                "intentional domain change"
+            )
+        elif a and a.evidence.get("requires_human_review"):
+            reason = "the automated check found something that needs a manual browser check"
+        elif not lead.website:
+            reason = "the business listing did not include a website address"
+        else:
+            reason = "I have a website address on file but have not verified its current state"
+        return "\n".join([
+            f"'Hi -- is this the {who}? {SENDER} here, I build websites out of {SENDER_CITY}.'",
+            "",
+            f"'I was checking the web address for {lead.name}, but {reason}. "
+            "I don't want to assume there's a problem. Could you confirm the "
+            "best website address to use?'",
+        ])
     if a and a.serves_other_business:
         return "\n".join([
             f"'Hi -- is this the owner? My name's {SENDER}, I build websites out "

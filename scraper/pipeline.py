@@ -33,6 +33,7 @@ from .scoring import (
     NEEDS_REHAB,
     NO_PRESENCE,
     SOCIAL_ONLY,
+    REVIEW_REQUIRED,
     ScoredLead,
     lead_sort_key,
     score_lead,
@@ -45,6 +46,7 @@ BUCKET_ORDER = {
     MARKETPLACE: 3,
     NEEDS_REHAB: 4,
     HAS_SITE: 5,
+    REVIEW_REQUIRED: 6,
 }
 
 
@@ -190,8 +192,11 @@ def summarize(leads: list[ScoredLead]) -> None:
         x for x in leads
         if x.classification in (NO_PRESENCE, DEAD_SITE, SOCIAL_ONLY, MARKETPLACE, NEEDS_REHAB)
     ]
-    log(f"\n  Actionable (no site / dead / social-only / needs rehab): {len(targets)}")
-    log(f"  Healthy enough to skip: {len(leads) - len(targets)}")
+    review = [x for x in leads if x.classification == REVIEW_REQUIRED]
+    healthy = [x for x in leads if x.classification == HAS_SITE]
+    log(f"\n  Actionable (verified site gap): {len(targets)}")
+    log(f"  Requires human review (unverified): {len(review)}")
+    log(f"  Healthy enough to skip: {len(healthy)}")
 
     if targets:
         log("\n  TOP 15 BY OPPORTUNITY")

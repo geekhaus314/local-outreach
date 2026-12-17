@@ -1,13 +1,15 @@
 """Website auditor.
 
-This is the part that actually answers "do they desperately need a site?", because
-"no website listed" is only one of the ways a business ends up invisible. A live
-site from 2014 with no mobile view, no way to book, and a dead contact form is a
-*better* prospect than no site at all: the owner thinks they're online, so they
-never prioritise it, and the evidence for the pitch is concrete and checkable.
+This module separates material, observable defects from optional growth signals.
+Only material defects influence website health, and only findings that have
+sufficient evidence may be used in prospect-facing copy. A missing analytics
+marker, booking widget, trust badge, or modern framework is not proof that a
+working business site is bad.
 
-Every finding carries a penalty and a ``quote`` -- a short factual statement that
-is safe to put in front of the prospect without embellishment.
+Some observations remain ambiguous even after an HTTP fetch: a blocked request,
+a cross-domain redirect, a missing contact control, or a thin client-rendered
+page must be reviewed in a normal browser before a lead is qualified. The audit
+records those observations without turning them into claims.
 """
 
 from __future__ import annotations
@@ -60,6 +62,20 @@ ATTR_RE = re.compile(
 # business has no contact form, no meta description and no analytics -- four
 # false claims in a pitch the prospect can disprove in five seconds.
 BLOCKED_STATUSES = frozenset({401, 403, 406, 418, 429, 451, 503})
+# Only measured, material defects contribute to the website-health score.
+# Absence of analytics, review widgets, scheduling, or a modern framework may
+# be an improvement opportunity, but it does not prove that a site is broken.
+QUALITY_SCORE_CODES = frozenset({
+    "NO_TITLE", "NO_META_DESC", "NO_MOBILE", "WP_EOL", "SLOW",
+    "NO_CONTACT", "SERVER_ERROR", "HTTP_404", "SSL_BROKEN",
+    "PARKED", "THIN_CONTENT", "PLACEHOLDER", "MIXED_CONTENT", "INSECURE_FORM",
+})
+CRITICAL_DEFECT_CODES = frozenset({
+    "NO_CONTACT", "SERVER_ERROR", "HTTP_404", "SSL_BROKEN",
+    "INSECURE_FORM", "PARKED", "PLACEHOLDER", "WP_EOL",
+})
+REHAB_SCORE_THRESHOLD = 50
+
 
 # Suffixed to catch sites whose *title* is a different company's name, e.g. a
 # plumber's domain that has been parked on someone else's blog.
@@ -207,36 +223,52 @@ class AuditResult:
         return sorted(self.findings, key=lambda f: -f.penalty)[:n]
 
     def quotes(self, n: int = 3) -> list[str]:
-        out = [f.quote for f in self.top_findings(n) if f.quote]
-        return out
+        # An ambiguous observation is not a prospect-facing fact until reviewed.
+        if self.serves_other_business:
+            return [
+                f"{self.domain} serves a page identified as {self.serves_other_business}."
+            ]
+        if self.is_parked:
+            return [f"{self.domain} is a parked placeholder page."]
+        if self.evidence.get("requires_human_review") or self.redirected_domain:
+            return []
+        findings = [
+            finding for finding in self.findings
+            if finding.code in QUALITY_SCORE_CODES
+        ]
+        findings.sort(key=lambda finding: -finding.penalty)
+        return [finding.quote for finding in findings[:n] if finding.quote]
 
     def summary_line(self) -> str:
+        if self.blocked:
+            return f"AUDIT INCONCLUSIVE (automated request blocked, HTTP {self.status or 'unknown'})"
         if not self.reachable:
-            return f"UNREACHABLE ({self.error or 'no response'})"
-        bits = []
+            return f"AUDIT INCONCLUSIVE ({self.error or 'no response'})"
+        if self.serves_other_business:
+            return f"VERIFIED SITE IDENTITY MISMATCH ({self.serves_other_business})"
         if self.is_parked:
-            bits.append("parked placeholder")
-        if self.redirected_domain:
-            bits.append(f"redirects to {self.redirected_domain}")
-        if self.evidence.get("no_viewport"):
-            bits.append("no mobile layout")
-        if self.evidence.get("no_contact_form") and self.evidence.get("has_phone"):
-            bits.append("phone-only, no booking form")
-        if self.evidence.get("stale_copyright_years"):
-            bits.append(f"copyright {self.evidence['stale_copyright_years']}")
-        if self.evidence.get("legacy_stack"):
-            bits.append("legacy stack")
+            return "VERIFIED PARKED PLACEHOLDER"
+        if self.evidence.get("requires_human_review") or self.redirected_domain:
+            reason = self.evidence.get(
+                "review_reason",
+                "the domain redirects elsewhere; confirm whether this is an intentional move",
+            )
+            return f"REVIEW REQUIRED ({reason})"
+        if not self.needs_rehab:
+            return "LIVE, no major issues detected"
+        findings = [
+            finding for finding in self.findings
+            if finding.code in QUALITY_SCORE_CODES
+        ]
+        findings.sort(key=lambda finding: -finding.penalty)
+        bits = [finding.label.lower() for finding in findings[:3]]
+        if self.is_parked and not any(f.code == "PARKED" for f in findings):
+            bits.insert(0, "parked placeholder")
+        if self.redirected_domain and not any(f.code == "DOMAIN_REDIRECT" for f in findings):
+            bits.insert(0, f"redirects to {self.redirected_domain}")
         if not bits:
-            # Penalty-based findings that the bit-list above does not describe
-            # (thin content, no meta description, no analytics, slow load...).
-            # Falling back to these keeps the summary consistent with the
-            # NEEDS_REHAB classification instead of claiming all is well.
-            top = self.top_findings(3)
-            if self.needs_rehab and top:
-                bits = [f.label.lower() for f in top]
-            else:
-                bits.append("live, no major issues detected")
-        return ", ".join(bits)
+            return "VERIFIED SITE ISSUE (see audit evidence)"
+        return f"LIVE, verified issues: {', '.join(bits)}"
 
 
 def is_social_or_marketplace(url: str) -> bool:
@@ -255,14 +287,20 @@ def audit_url(url: str, business_name: str = "") -> AuditResult:
     res = AuditResult(url=url, domain=registrable_domain(url))
 
     if not url:
+        # No URL was supplied to the auditor. That says nothing about whether
+        # the business owns a website; it is a missing input, not a site defect.
         res.error = "no url supplied"
-        res.health = 0
-        res.needs_rehab = True
+        res.health = 50
+        res.needs_rehab = False
+        res.evidence["audit_inconclusive"] = True
         res.findings.append(
-            Finding("NO_SITE", "No website at all", 100,
-                    "No website is listed on their Google Business Profile.",
-                    "You don't have a website of your own right now -- your Google "
-                    "listing is the only thing customers can see.")
+            Finding(
+                "AUDIT_INCONCLUSIVE",
+                "No website URL supplied",
+                0,
+                "No website URL was supplied to the auditor.",
+                "",
+            )
         )
         return res
 
@@ -294,15 +332,21 @@ def audit_url(url: str, business_name: str = "") -> AuditResult:
     res.error = page.error
 
     if page.error and page.status is None:
+        # A failed automated request cannot distinguish a dead domain from a
+        # timeout, transient network problem, or client-side refusal. Do not
+        # turn a fetch exception into a claim that the business site is down.
         res.reachable = False
-        res.health = 0
-        res.needs_rehab = True
-        kind = "domain does not resolve" if isinstance(page.error, str) and "DNS" in page.error else "site is down"
+        res.health = 50  # unknown, not bad
+        res.needs_rehab = False
+        res.evidence["audit_inconclusive"] = True
         res.findings.append(
-            Finding("DEAD_SITE", "Website is down / dead", 95,
-                    f"Could not reach {res.domain}: {page.error}",
-                    f"Your website is listed but it doesn't load -- "
-                    f"{res.domain} isn't responding at all right now.")
+            Finding(
+                "AUDIT_INCONCLUSIVE",
+                "Automated audit could not verify site availability",
+                0,
+                f"Automated request to {res.domain} failed: {page.error}",
+                "",
+            )
         )
         return res
 
@@ -390,26 +434,38 @@ def audit_url(url: str, business_name: str = "") -> AuditResult:
     final_domain = registrable_domain(res.final_url or url)
     if final_domain and orig_domain and final_domain != orig_domain:
         res.redirected_domain = final_domain
+        res.evidence["requires_human_review"] = True
+        res.evidence["review_reason"] = (
+            "the domain redirects to another domain; this may be an intentional rebrand or move"
+        )
         res.findings.append(
-            Finding("DOMAIN_REDIRECT", "Domain points at a different business", 65,
-                    f"{orig_domain} -> {final_domain}",
-                    f"The web address listed for your business doesn't go to your "
-                    f"business -- {orig_domain} just redirects to {final_domain}.")
+            Finding(
+                "DOMAIN_REDIRECT",
+                "Cross-domain redirect (verify destination)",
+                0,
+                f"{orig_domain} -> {final_domain}",
+                "",
+            )
         )
 
 
     if res.status and res.status >= 500:
+        res.evidence["requires_human_review"] = True
+        res.evidence["review_reason"] = (
+            f"a single request returned HTTP {res.status}; confirm the response in a browser"
+        )
         res.findings.append(
-            Finding("SERVER_ERROR", "Server error", 80,
-                    f"Returned HTTP {res.status}",
-                    f"Your site returned a {res.status} error when I tried to load it.")
+            Finding("SERVER_ERROR", "Server returned an HTTP error", 80,
+                    f"Returned HTTP {res.status}", "")
         )
     elif res.status == 404:
+        res.evidence["requires_human_review"] = True
+        res.evidence["review_reason"] = (
+            "a single request returned HTTP 404; confirm the page and URL in a browser"
+        )
         res.findings.append(
-            Finding("HTTP_404", "Page not found", 70,
-                    "Returned HTTP 404",
-                    "The web address listed for your business returns a "
-                    "'page not found' error.")
+            Finding("HTTP_404", "Server returned HTTP 404", 70,
+                    "Returned HTTP 404", "")
         )
 
     # ---- final HTTPS state --------------------------------------------- #
@@ -450,28 +506,29 @@ def audit_url(url: str, business_name: str = "") -> AuditResult:
     if not title:
         res.findings.append(
             Finding("NO_TITLE", "No page title", 30, "<title> missing or empty",
-                    "Your homepage has no title text, so Google can't tell what "
-                    "the page is about.")
+                    "I didn't find a non-empty title element in the HTML response; "
+                    "search engines may use other signals or page content for a result title.")
         )
     elif len(title) < 15:
         res.findings.append(
             Finding("THIN_TITLE", "Very short title", 12, f"Title is only {len(title)} chars",
-                    "Your page title is so short it tells search engines almost "
-                    "nothing about the business.")
+                    f"The page title returned by the server is only {len(title)} "
+                    "characters; review whether it clearly identifies the business.")
         )
 
     if not desc:
         res.findings.append(
             Finding("NO_META_DESC", "No meta description", 15,
                     "No <meta name=description>",
-                    "Your site has no meta description, so Google invents the text "
-                    "it shows under your listing in search results.")
+                    "I didn't find a meta description in the HTML response; search "
+                    "engines may generate snippets from page content.")
         )
     elif len(desc) < 50:
         res.findings.append(
             Finding("THIN_META_DESC", "Weak meta description", 8,
                     f"Description is only {len(desc)} chars",
-                    "Your meta description is too short to persuade anyone to click.")
+                    f"The meta description returned is {len(desc)} characters; "
+                    "check whether it communicates the service clearly.")
         )
 
     # ---- mobile --------------------------------------------------------- #
@@ -488,16 +545,15 @@ def audit_url(url: str, business_name: str = "") -> AuditResult:
         if not has_viewport_tag:
             detail = "No <meta name=viewport> tag"
             quote = (
-                "Your site isn't set up for phones -- visitors on mobile see a "
-                "shrunken desktop page, and most of your customers will be "
-                "searching from one."
+                "I didn't find a standard mobile viewport declaration in the HTML response. "
+                "Verify the actual layout on a phone before treating this as a defect."
             )
             penalty = 55
         else:
             detail = f"Viewport tag omits width=device-width ({viewport[:60]})"
             quote = (
-                "Your viewport tag doesn't set width=device-width, so phones can "
-                "still render the full desktop layout instead of reflowing it."
+                "The viewport meta tag lacks width=device-width. Verify the actual layout "
+                "on a phone before treating this as a defect."
             )
             penalty = 30
         res.findings.append(
@@ -526,20 +582,21 @@ def audit_url(url: str, business_name: str = "") -> AuditResult:
 
     if legacy and not modern:
         res.findings.append(
-            Finding("LEGACY_STACK", "Outdated web technology", 35,
+            Finding("LEGACY_STACK", "Legacy technology marker detected", 0,
                     f"Legacy markers: {', '.join(legacy[:3])}",
-                    "Your site is built on very old web technology "
-                    f"({', '.join(legacy[:2])}), which is why it's slow and hard to "
-                    "update.")
+                    "Legacy technology markers were present in the HTML response. "
+                    "This alone does not establish performance, security, or "
+                    "maintenance problems.")
         )
 
     if res.load_ms and res.load_ms > 3000:
         sev = 40 if res.load_ms > 5000 else 20
         res.findings.append(
-            Finding("SLOW", "Slow load time", sev,
-                    f"Time to first byte {res.load_ms}ms",
-                    f"Your site took {res.load_ms / 1000:.1f}s to respond. Most "
-                    "people leave a page that slow in under 3 seconds.")
+            Finding("SLOW", "Slow server response", sev,
+                    f"Response headers returned in {res.load_ms}ms",
+                    f"The server took {res.load_ms / 1000:.1f}s to return response "
+                    "headers for this request; this is not a full browser page-load "
+                    "measurement.")
         )
 
     # ---- contact & booking paths --------------------------------------- #
@@ -557,26 +614,34 @@ def audit_url(url: str, business_name: str = "") -> AuditResult:
     )
 
     if not has_phone and not has_mail and not has_form:
+        res.evidence["requires_human_review"] = True
+        res.evidence["review_reason"] = (
+            "no tel, mailto, or form marker was found in the HTML; verify any "
+            "client-rendered or external contact control"
+        )
         res.findings.append(
-            Finding("NO_CONTACT", "No way to make contact", 65,
-                    "No tel:, no mailto:, no form",
-                    "There's no phone link, no email link and no contact form on "
-                    "your site -- a visitor has no obvious way to reach you.")
+            Finding(
+                "NO_CONTACT",
+                "No contact path detected in fetched HTML",
+                65,
+                "No tel:, mailto:, or form marker in the fetched HTML",
+                "",
+            )
         )
     elif has_phone and not has_form and not has_booking:
         res.findings.append(
-            Finding("NO_BOOKING", "Phone-only, cannot book or request online", 50,
-                    "Has tel: but no form and no booking",
-                    "Your site is a phone call. There's no form or booking button, "
-                    "so anyone who wants to request a job after hours has nothing "
-                    "to click and just bounces.")
+            Finding("NO_BOOKING", "No online booking marker detected", 0,
+                    "Has tel: but no form or booking marker in fetched HTML",
+                    "I didn't find an online booking marker in the HTML response; "
+                    "a phone call or external booking tool may already be the "
+                    "intended contact path.")
         )
     elif has_form and not has_booking:
         res.findings.append(
-            Finding("NO_BOOKING", "No online scheduling", 25,
-                    "Contact form but no scheduling",
-                    "Your site has a contact form but no way to book or request a "
-                    "slot directly.")
+            Finding("NO_BOOKING", "No online scheduling marker detected", 0,
+                    "Contact form found; no scheduling marker in fetched HTML",
+                    "I didn't find an online scheduling marker in the HTML response; "
+                    "a contact form may be the right request path for this business.")
         )
 
 
@@ -611,16 +676,23 @@ def audit_url(url: str, business_name: str = "") -> AuditResult:
         and looks_abandoned
         and not (distinctive & page_words)
     ):
-        res.serves_other_business = title[:80] or "an unrelated page"
+        # Absence of the expected name is not proof that the domain belongs to
+        # another company. Brand names, DBAs, and client-rendered pages can all
+        # differ from the listing name. Keep this as a review cue only.
+        res.evidence["requires_human_review"] = True
+        res.evidence["review_reason"] = (
+            "the business name was not confirmed in the fetched page; verify "
+            "the site's identity before making any claim"
+        )
         res.findings.append(
-            Finding("SITE_IS_OTHER_BUSINESS",
-                    "Domain serves a different business", 80,
-                    f"page is titled {res.serves_other_business!r}, "
-                    f"expected {business_name!r}; no contact paths, "
-                    f"{text_len} chars of text",
-                    f"Your web address doesn't show your business any more -- "
-                    f"it loads a page for somebody else "
-                    f"(titled \"{res.serves_other_business}\").")
+            Finding(
+                "SITE_IDENTITY_UNVERIFIED",
+                "Could not confirm site identity",
+                0,
+                f"Expected name {business_name!r} was not found in the fetched "
+                f"title/text sample ({text_len} visible text characters)",
+                "",
+            )
         )
 
     # ---- thin content --------------------------------------------------- #
@@ -641,10 +713,11 @@ def audit_url(url: str, business_name: str = "") -> AuditResult:
         res.evidence["emails"] = [c.address for c in emails]
     if text_len < 200 and not res.is_parked:
         res.findings.append(
-            Finding("THIN_CONTENT", "Almost no content", 30,
+            Finding("THIN_CONTENT", "Little visible text in fetched HTML", 30,
                     f"Only ~{text_len} characters of visible text",
-                    "Your homepage is essentially empty -- there isn't enough text "
-                    "on it for Google to rank you for anything.")
+                    f"The fetched HTML contains only about {text_len} characters of "
+                    "visible text. A client-rendered page may add content after "
+                    "JavaScript runs, so verify in a browser.")
         )
 
     if "lorem ipsum" in vis_low:
@@ -685,17 +758,17 @@ def audit_url(url: str, business_name: str = "") -> AuditResult:
     res.evidence["has_analytics"] = has_analytics
     if not has_analytics:
         res.findings.append(
-            Finding("NO_ANALYTICS", "No analytics installed", 12,
-                    "No GA/GTM/Clarity/Hotjar markers found",
-                    "Your site has no analytics installed, so you have no idea how "
-                    "many people are actually looking at it.")
+            Finding("NO_ANALYTICS", "No common analytics marker detected", 0,
+                    "No common analytics marker found in fetched HTML",
+                    "I didn't find a common analytics marker in the HTML response. "
+                    "Server-side or externally injected analytics may not appear there.")
         )
     if not res.evidence.get("modern_stack") and not legacy and not has_analytics:
         res.findings.append(
-            Finding("BARE_BONES", "No analytics and no modern tooling", 10,
-                    "No analytics, no known framework, no legacy markers either",
-                    "There's no analytics on your site, so you can't see how many "
-                    "people visit or where they click.")
+            Finding("BARE_BONES", "No common analytics or framework markers", 0,
+                    "No common analytics or modern-framework markers in fetched HTML",
+                    "The HTML response contains no common analytics or modern-framework "
+                    "marker; this does not establish that the site lacks those tools.")
         )
 
     # ---- stale copyright ------------------------------------------------ #
@@ -710,11 +783,10 @@ def audit_url(url: str, business_name: str = "") -> AuditResult:
         res.evidence["copyright_year"] = newest
         if age >= 2:
             res.findings.append(
-                Finding("STALE_COPYRIGHT", "Outdated copyright year", 18,
+                Finding("STALE_COPYRIGHT", "Older copyright year in footer", 0,
                         f"Newest copyright year on site is {newest}",
-                        f"The newest copyright date anywhere on your site is "
-                        f"{newest} -- which tells people the site hasn't been "
-                        "touched in a while.")
+                        f"The footer shows copyright {newest}; this alone doesn't "
+                        "establish that the site or its content is outdated.")
             )
 
     # ---- reviews / trust widgets ---------------------------------------- #
@@ -722,27 +794,44 @@ def audit_url(url: str, business_name: str = "") -> AuditResult:
     res.evidence["has_reviews_widget"] = has_reviews_widget
     if not has_reviews_widget and not modern:
         res.findings.append(
-            Finding("NO_PROOF", "No reviews or trust signals on site", 20,
-                    "No review widget or trust badge detected",
-                    "Your site shows no Google reviews or trust badges, so visitors "
-                    "get no reassurance before they call you.")
+            Finding("NO_PROOF", "No third-party review widget detected", 0,
+                    "No common review-widget marker found in fetched HTML",
+                    "I didn't find a third-party review widget in the HTML response; "
+                    "that does not mean the business lacks customer reviews or "
+                    "trust signals elsewhere on the site.")
         )
 
     res.evidence["image_count"] = len(re.findall(r"<img\b", html, re.I))
     res.evidence["size_bytes"] = len(html)
 
     # ---- score ---------------------------------------------------------- #
-    total_penalty = sum(f.penalty for f in res.findings)
-    # flagged in the per-lead report.
-    res.needs_rehab = total_penalty >= 30 or res.is_parked
-    res.health = max(0, 100 - total_penalty)
+    # Keep opportunity signals visible in the findings list, but do not let
+    # them drag down the website-health score. A lack of analytics, reviews,
+    # online booking, a modern framework, or a recent copyright year is not
+    # proof that a working business site is defective.
+    quality_penalty = sum(
+        finding.penalty for finding in res.findings
+        if finding.code in QUALITY_SCORE_CODES
+    )
+    critical_defect = any(
+        finding.code in CRITICAL_DEFECT_CODES for finding in res.findings
+    )
+    res.evidence["quality_penalty"] = quality_penalty
+    res.evidence["opportunity_signal_count"] = sum(
+        1 for finding in res.findings
+        if finding.code not in QUALITY_SCORE_CODES
+    )
+    res.needs_rehab = (
+        quality_penalty >= REHAB_SCORE_THRESHOLD or critical_defect or res.is_parked
+    )
+    res.health = max(0, 100 - quality_penalty)
 
     # ---- what a working site is still leaving on the table ---------------- #
     # Runs last, and only for sites that are actually alive. Every finding here
     # is penalty 0 on purpose: these are improvements, not defects, and charging
     # for them would drag healthy sites over the NEEDS_REHAB line above. They
-    # exist so that a business with a good site still has something true to be
-    # pitched -- see scraper/surfaces.py.
+    # remain visible as optional observations in the audit report. They do
+    # not qualify a lead or become prospect-facing defect claims.
     if res.reachable and not res.is_parked and not res.serves_other_business:
         for key, present in check_metadata(html).items():
             res.evidence[f"meta_{key}"] = present
@@ -773,15 +862,14 @@ def audit_url(url: str, business_name: str = "") -> AuditResult:
                         res.findings.append(
                             Finding("ROBOTS_BLOCKS_ALL", "robots.txt blocks all crawlers", 40,
                                     "robots.txt contains 'Disallow: /'",
-                                    "Your robots.txt tells search engines not to "
-                                    "index anything on your site, which means you've "
-                                    "dropped out of search results entirely.")
+                                    "Your robots.txt contains Disallow: /, which asks compliant crawlers not "
+                                    "to crawl the site. Confirm this is intentional; "
+                                    "it does not prove the site has disappeared from search.")
                         )
                     continue
                 if not surface.absent:
-                    # We never found out. Saying "you have no ads.txt" because
-                    # the request timed out is exactly the kind of claim that
-                    # discredits the whole report, so nothing is claimed.
+                    # We never found out. A failed request is not evidence that
+                    # an optional root file is absent, so nothing is claimed.
                     continue
                 res.findings.append(
                     Finding(f"NO_{path.replace('.', '_').upper()}", spec["label"], 0,

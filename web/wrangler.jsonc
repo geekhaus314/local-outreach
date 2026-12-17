@@ -10,5 +10,8 @@
       "database_id": "35ce94f3-eb11-4bde-93b7-012c54026538",
       "migrations_dir": "migrations"
     }
+  ],
+  "compatibility_flags": [
+    "nodejs_compat"
   ]
 }

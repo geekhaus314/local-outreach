@@ -22,6 +22,7 @@ NO_PRESENCE = "NO_PRESENCE"
 SOCIAL_ONLY = "SOCIAL_ONLY"
 DEAD_SITE = "DEAD_SITE"
 NEEDS_REHAB = "NEEDS_REHAB"
+REVIEW_REQUIRED = "REQUIRES_HUMAN_REVIEW"
 MARKETPLACE = "MARKETPLACE_ONLY"
 HAS_SITE = "HAS_DECENT_SITE"
 
@@ -56,7 +57,10 @@ def lead_sort_key(classification: str, industry: str, opportunity: float):
     """Crappy site first within dire industries; no-site leads after those."""
     urgency = INDUSTRY_ONLINE_URGENCY.get(industry, 6)
     has_site_buckets = {DEAD_SITE, SOCIAL_ONLY, MARKETPLACE, NEEDS_REHAB}
-    bucket_rank = 0 if classification in has_site_buckets else (1 if classification == NO_PRESENCE else 2)
+    if classification == REVIEW_REQUIRED:
+        bucket_rank = 3
+    else:
+        bucket_rank = 0 if classification in has_site_buckets else (1 if classification == NO_PRESENCE else 2)
     return (urgency, bucket_rank, -opportunity)
 
 
@@ -140,7 +144,9 @@ def classify(raw: RawLead, audit: AuditResult | None) -> str:
     site = (raw.website or "").strip()
 
     if not site:
-        return NO_PRESENCE
+        # A blank provider field means "not listed", not "does not exist".
+        # Only a direct, explicit verification may promote it to NO_PRESENCE.
+        return NO_PRESENCE if raw.raw.get("website_absence_verified") is True else REVIEW_REQUIRED
 
     host = (re.sub(r"^https?://", "", site).split("/")[0]).lower()
 
@@ -152,24 +158,19 @@ def classify(raw: RawLead, audit: AuditResult | None) -> str:
             return SOCIAL_ONLY
         return MARKETPLACE
 
-    if audit is None:
-        return NEEDS_REHAB
+    # Missing, blocked, failed, or ambiguous audits are not evidence of a
+    # broken website. Cross-domain redirects, unconfirmed identity, missing
+    # contact controls, and one-off HTTP errors require a browser check.
+    if audit is None or audit.blocked or not audit.reachable:
+        return REVIEW_REQUIRED
 
-    if not audit.reachable:
-        return DEAD_SITE
     if audit.is_parked:
         return DEAD_SITE
-    # Their domain does not even point at their business any more. For outreach
-    # this is the strongest possible version of "you have no site": they are
-    # actively paying for a domain they do not use.
-    if audit.redirected_domain:
-        return DEAD_SITE
-    # Same problem, harder to see: the domain still answers, still looks like a
-    # real site, and belongs to a different company. Classifying it as a healthy
-    # site was how a plumber with a hijacked web address ended up on the skip
-    # list.
+    # A positively identified different business is a verified mismatch.
     if audit.serves_other_business:
         return DEAD_SITE
+    if audit.redirected_domain or audit.evidence.get("requires_human_review"):
+        return REVIEW_REQUIRED
     if audit.needs_rehab:
         return NEEDS_REHAB
     return HAS_SITE
@@ -184,6 +185,7 @@ def need_score(raw: RawLead, audit: AuditResult | None, cls: str) -> int:
         DEAD_SITE: 95,
         NEEDS_REHAB: 60,
         HAS_SITE: 10,
+        REVIEW_REQUIRED: 0,
     }.get(cls, 50)
 
     if audit is not None and cls in (NEEDS_REHAB, DEAD_SITE):
@@ -238,34 +240,19 @@ def build_pitch_facts(raw: RawLead, audit: AuditResult | None, cls: str) -> list
     """Only verifiable statements. Nothing here may be embellished in a pitch."""
     facts: list[str] = []
 
-    if cls == NO_PRESENCE:
-        if raw.source == "overpass":
-            facts.append("No website listed in OpenStreetMap (weak signal -- verify first).")
-        else:
-            facts.append("No website is attached to their Google listing.")
+    if cls == NO_PRESENCE or (cls == REVIEW_REQUIRED and not raw.website):
+        source = raw.source or "the source"
+        facts.append(
+            f"No website URL was included in the {source} record; verify directly before outreach."
+        )
     elif cls == SOCIAL_ONLY:
         host = (re.sub(r"^https?://", "", raw.website).split("/")[0]).lower()
         facts.append(f"Their only web presence is a {host} page.")
     elif cls == MARKETPLACE:
         host = (re.sub(r"^https?://", "", raw.website).split("/")[0]).lower()
         facts.append(f"Their 'website' is a {host} listing, not a site they own.")
-    elif cls == DEAD_SITE:
-        if audit and audit.serves_other_business:
-            facts.append(
-                f"{audit.domain} loads a page for a different business, titled "
-                f"\"{audit.serves_other_business}\"."
-            )
-        elif audit and audit.redirected_domain:
-            facts.append(
-                f"{audit.domain} redirects to {audit.redirected_domain}, which is "
-                "not their business."
-            )
-        elif audit and audit.is_parked:
-            facts.append(f"{audit.domain} is a parked placeholder page.")
-        elif audit and audit.status is None:
-            facts.append(f"{audit.domain} does not load at all.")
-        elif audit and audit.status:
-            facts.append(f"{audit.domain} returns HTTP {audit.status}.")
+    elif cls == DEAD_SITE and audit is not None:
+        facts.extend(audit.quotes(2))
     elif cls == NEEDS_REHAB and audit is not None:
         facts.extend(audit.quotes(3))
 
@@ -282,7 +269,9 @@ def score_lead(
     cls = classify(raw, audit)
     need = need_score(raw, audit, cls)
     value = value_score(raw, cls)
-    opp = opportunity_score(need, value)
+    # A commercial-fit score is not a verified website opportunity. Keep the
+    # value score visible, but do not rank an unaudited site as a prospect.
+    opp = 0 if cls == REVIEW_REQUIRED else opportunity_score(need, value)
 
     site = normalize_url(raw.website)
     summary = audit.summary_line() if audit else "not audited"
@@ -301,13 +290,14 @@ def score_lead(
             DEAD_SITE: "Dead",
             NEEDS_REHAB: "Minimal",
             HAS_SITE: "Active",
+            REVIEW_REQUIRED: "Unverified",
         }.get(cls, "Unknown"),
         decision_maker=DECISION_MAKER_BY_INDUSTRY.get(raw.industry, "Owner/Operator"),
         classification=cls,
         opportunity=opp,
         need_score=need,
         value_score=value,
-        site_health=audit.health if audit else None,
+        site_health=None if cls == REVIEW_REQUIRED else (audit.health if audit else None),
         rating=raw.rating,
         review_count=raw.review_count,
         audit_summary=summary,

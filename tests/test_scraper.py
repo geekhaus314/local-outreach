@@ -32,6 +32,7 @@ from scraper.scoring import (
     MARKETPLACE,
     NEEDS_REHAB,
     NO_PRESENCE,
+    REVIEW_REQUIRED,
     SOCIAL_ONLY,
     classify,
     opportunity_score,
@@ -88,8 +89,14 @@ def test_registrable_domain(raw, expected):
 # --------------------------------------------------------------------------- #
 # Classification
 # --------------------------------------------------------------------------- #
-def test_no_website_is_no_presence():
-    assert classify(lead(website=""), None) == NO_PRESENCE
+def test_missing_website_field_requires_verification():
+    assert classify(lead(website=""), None) == REVIEW_REQUIRED
+
+
+def test_explicitly_verified_missing_website_is_no_presence():
+    raw = lead(website="")
+    raw.raw["website_absence_verified"] = True
+    assert classify(raw, None) == NO_PRESENCE
 
 
 def test_facebook_is_social_only():
@@ -111,10 +118,42 @@ def test_own_domain_is_not_classified_as_special():
     assert classify(lead(website="https://smithplumbing.com"), a) == HAS_SITE
 
 
-def test_dead_when_redirects_to_other_business():
+def test_unreviewed_own_domain_is_not_assumed_to_need_rehab():
+    assert classify(lead(website="https://example.com"), None) == REVIEW_REQUIRED
+
+
+def test_blocked_site_requires_human_review_not_a_defect_claim():
+    audit = AuditResult(url="https://example.com", reachable=True, status=403,
+                        blocked=True, health=50, needs_rehab=False)
+    scored = score_lead(lead(website="https://example.com"), audit)
+    assert scored.classification == REVIEW_REQUIRED
+    assert scored.opportunity == 0
+    assert scored.site_health is None
+    assert not any("no mobile" in fact.lower() or "no meta" in fact.lower()
+                   for fact in scored.pitch_facts)
+
+
+def test_unreachable_fetch_is_not_automatically_a_dead_site():
+    audit = AuditResult(url="https://example.com", reachable=False,
+                        error="request timed out", health=0, needs_rehab=True)
+    scored = score_lead(lead(website="https://example.com"), audit)
+    assert scored.classification == REVIEW_REQUIRED
+    assert scored.opportunity == 0
+    assert scored.site_health is None
+    assert scored.pitch_facts == []
+
+
+def test_cross_domain_redirect_requires_human_confirmation():
     from scraper.audit import AuditResult
     a = AuditResult(url="https://a.com", reachable=True, health=10,
                     redirected_domain="b.com")
+    assert classify(lead(website="https://a.com"), a) == REVIEW_REQUIRED
+
+
+def test_positively_identified_other_business_remains_a_dead_site():
+    from scraper.audit import AuditResult
+    a = AuditResult(url="https://a.com", reachable=True, health=10,
+                    serves_other_business="Some Other Plumbing")
     assert classify(lead(website="https://a.com"), a) == DEAD_SITE
 
 
@@ -127,18 +166,22 @@ def test_dead_when_parked():
 # --------------------------------------------------------------------------- #
 # Scoring
 # --------------------------------------------------------------------------- #
-def test_no_presence_outranks_healthy_site_on_need():
+def test_unverified_missing_website_does_not_outrank_an_audited_site():
     from scraper.audit import AuditResult
     a = AuditResult(url="https://x.com", reachable=True, health=95, needs_rehab=False)
-    assert score_lead(lead(website=""), None).need_score > \
-        score_lead(lead(website="https://x.com"), a).need_score
+    missing = score_lead(lead(website=""), None)
+    healthy = score_lead(lead(website="https://x.com"), a)
+    assert missing.classification == REVIEW_REQUIRED
+    assert missing.opportunity == 0
+    assert healthy.classification == HAS_SITE
 
 
-def test_strong_reputation_beats_empty_listing():
+def test_strong_reputation_is_separate_from_verified_website_need():
     strong = score_lead(lead(website="", rating=4.8, reviews=420), None)
     weak = score_lead(lead(name="New Guy Plumbing", website="", rating=None, reviews=0), None)
     assert strong.value_score > weak.value_score
-    assert strong.opportunity > weak.opportunity
+    assert strong.opportunity == 0
+    assert weak.opportunity == 0
 
 
 def test_roofing_outranks_retail_on_value():
@@ -451,8 +494,10 @@ def test_email_copy_opts_out_and_does_not_use_the_sms_line():
 
 def test_render_prefers_email_when_the_lead_has_one():
     from parse_leads import render_lead
-    out = render_lead(1, _lead(Classification="NEEDS_REHAB", audit="contact",
-                               Email="info@x.com", Phone="314-555-0100"))
+    lead = _lead(Classification="NEEDS_REHAB", audit="contact",
+                 Email="info@x.com", Phone="314-862-4400")
+    lead.classify()
+    out = render_lead(1, lead)
     assert "**Email** -- copy this" in out
     assert "Subject:" in out
 
@@ -464,7 +509,8 @@ def test_message_does_not_repeat_itself_as_an_evidence_list():
                          **{"Pitch Facts": "No website is attached to their "
                                            "Google Business Profile."}), "text")
     assert "What I actually found" not in msg
-    assert msg.lower().count("couldn't turn up a website") == 1
+    assert "didn't include a website address" in msg.lower()
+    assert "couldn't turn up a website" not in msg.lower()
 
 
 def test_message_never_claims_to_have_seen_a_google_listing():
@@ -569,11 +615,12 @@ def test_local_number_is_unaffected_by_no_check():
 # --------------------------------------------------------------------------- #
 # No-network invariants
 # --------------------------------------------------------------------------- #
-def test_audit_of_empty_url_reports_no_site():
+def test_audit_of_empty_url_is_inconclusive_not_a_site_defect():
     r = audit_url("")
-    assert r.needs_rehab
-    assert r.site_health if False else True
-    assert any(f.code == "NO_SITE" for f in r.findings)
+    assert not r.needs_rehab
+    assert r.health == 50
+    assert any(f.code == "AUDIT_INCONCLUSIVE" for f in r.findings)
+    assert "AUDIT INCONCLUSIVE" in r.summary_line()
 
 
 def test_audit_never_raises_on_garbage():
@@ -715,6 +762,336 @@ def test_no_false_analytics_claim_when_tag_manager_present(monkeypatch):
     assert r.evidence["has_analytics"] is True
 
 
+def test_optional_growth_signals_do_not_make_a_working_site_need_rehab(monkeypatch):
+    html = (
+        "<html><head><title>Acme Plumbing and Drain Services</title>"
+        '<meta name="description" content="Acme Plumbing provides drain cleaning, '
+        'water heater repair and plumbing services throughout the St. Louis area.">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        "</head><body>"
+        + "<p>Family-owned plumbing service with clear scheduling and service information.</p>" * 90
+        + '<a href="tel:3145550100">Call Acme</a>'
+        + '<form action="/contact" method="post"><input name="name"></form>'
+        + "</body></html>"
+    )
+    _mock_fetch(monkeypatch, html)
+    result = audit_url("https://acmeplumbing.com/", "Acme Plumbing")
+    codes = {finding.code for finding in result.findings}
+    assert {"NO_ANALYTICS", "NO_PROOF", "NO_BOOKING"}.issubset(codes)
+    assert result.needs_rehab is False
+    assert result.health >= 95
+    assert result.evidence["quality_penalty"] == 0
+    assert result.evidence["opportunity_signal_count"] >= 3
+
+
+def test_missing_mobile_viewport_remains_a_material_site_defect(monkeypatch):
+    html = (
+        "<html><head><title>Acme Plumbing and Drain Services</title>"
+        '<meta name="description" content="Acme Plumbing provides drain cleaning, '
+        'water heater repair and plumbing services throughout the St. Louis area.">'
+        "</head><body>"
+        + "<p>Family-owned plumbing service with clear scheduling and service information.</p>" * 90
+        + '<a href="tel:3145550100">Call Acme</a>'
+        + '<form action="/contact" method="post"><input name="name"></form>'
+        + "</body></html>"
+    )
+    _mock_fetch(monkeypatch, html)
+    result = audit_url("https://acmeplumbing.com/", "Acme Plumbing")
+    assert result.evidence["quality_penalty"] >= 50
+    assert result.needs_rehab is True
+
+
+def test_failed_automated_fetch_is_inconclusive_and_cannot_be_sent(monkeypatch):
+    from scraper import audit as audit_mod
+
+    class FailedPage:
+        html = ""
+        status = None
+        final_url = "https://acmeplumbing.com/"
+        elapsed_ms = 5000
+        error = "request timed out"
+
+    monkeypatch.setattr(audit_mod, "fetch_page", lambda url: FailedPage())
+    result = audit_url("https://acmeplumbing.com/", "Acme Plumbing")
+    assert result.reachable is False
+    assert result.needs_rehab is False
+    assert result.health == 50
+    assert [finding.code for finding in result.findings] == ["AUDIT_INCONCLUSIVE"]
+    assert "AUDIT INCONCLUSIVE" in result.summary_line()
+
+    queued = Lead(_row(), result, True)
+    queued.classify()
+    assert queued.state == "verify"
+    assert queued.fact == ""
+
+
+def test_inconclusive_fetch_draft_makes_no_website_defect_claim(monkeypatch):
+    from scraper import audit as audit_mod
+    from parse_leads import message
+
+    class FailedPage:
+        html = ""
+        status = None
+        final_url = "https://acmeplumbing.com/"
+        elapsed_ms = 5000
+        error = "request timed out"
+
+    monkeypatch.setattr(audit_mod, "fetch_page", lambda url: FailedPage())
+    result = audit_url("https://acmeplumbing.com/", "Acme Plumbing")
+    queued = Lead(_row(), result, True)
+    queued.classify()
+    draft = message(queued, "text").lower()
+    assert "couldn't complete an automated check" in draft
+    assert "isn't loading" not in draft
+    assert "doesn't load" not in draft
+    assert "there were a few problems" not in draft
+
+
+def test_optional_findings_are_not_returned_as_verified_pitch_quotes():
+    from scraper.audit import Finding
+
+    audit = AuditResult(
+        url="https://acmeplumbing.com/",
+        reachable=True,
+        needs_rehab=False,
+        findings=[
+            Finding("NO_ANALYTICS", "No analytics", 12, "No analytics marker found",
+                    "There is no analytics on your site."),
+            Finding("NO_BOOKING", "No booking", 25, "No booking widget found",
+                    "Your site has no online booking."),
+            Finding("LEGACY_STACK", "Legacy stack", 35, "Older stack marker found",
+                    "Your technology is outdated."),
+        ],
+    )
+    assert audit.quotes(3) == []
+    assert "no major issues" in audit.summary_line().lower()
+
+
+def test_outreach_message_uses_only_material_quality_findings():
+    from scraper.audit import Finding
+    from parse_leads import message
+
+    audit = AuditResult(
+        url="https://acmeplumbing.com/",
+        domain="acmeplumbing.com",
+        reachable=True,
+        health=30,
+        needs_rehab=True,
+        findings=[
+            Finding("NO_BOOKING", "No booking", 50, "No booking widget found",
+                    "Your site has no online booking."),
+            Finding("NO_MOBILE", "No mobile viewport", 30, "No mobile viewport",
+                    "Your site has no standard mobile viewport."),
+            Finding("THIN_CONTENT", "Thin content", 30, "Very little visible content",
+                    "Your homepage has very little visible text."),
+        ],
+    )
+    queued = Lead(_row(), audit, True)
+    queued.classify()
+    draft = message(queued, "text").lower()
+    assert "no standard mobile viewport" in draft
+    assert "no online booking" not in draft
+
+
+def test_no_analytics_alone_does_not_create_an_expansion_claim():
+    from parse_leads import expansion_angle
+
+    audit = AuditResult(
+        url="https://acmeplumbing.com/",
+        reachable=True,
+        needs_rehab=False,
+        evidence={
+            "has_viewport": True,
+            "has_analytics": False,
+            "has_contact_form": True,
+            "has_phone": True,
+            "og_title": "Acme Plumbing",
+            "meta_og_image": True,
+        },
+    )
+    assert expansion_angle(Lead(_row(), audit, True)) == ""
+
+
+def test_expansion_copy_labels_server_response_time_accurately():
+    from parse_leads import expansion_angle
+
+    audit = AuditResult(
+        url="https://acmeplumbing.com/",
+        reachable=True,
+        needs_rehab=False,
+        load_ms=3200,
+        evidence={
+            "has_viewport": True,
+            "has_analytics": False,
+            "has_contact_form": True,
+            "has_phone": True,
+            "og_title": "Acme Plumbing",
+            "meta_og_image": True,
+        },
+    )
+    angle = expansion_angle(Lead(_row(), audit, True)).lower()
+    assert "server took 3.2 seconds to send its first response" in angle
+    assert "full page-load measurement" in angle
+
+
+def test_missing_website_record_gets_neutral_verification_copy():
+    from parse_leads import message
+
+    row = _row()
+    row["Website"] = ""
+    queued = Lead(row, None, True)
+    queued.classify()
+    draft = message(queued, "text").lower()
+    assert "didn't include a website address" in draft
+    assert "couldn't turn up a website of your own" not in draft
+
+
+def test_missing_audit_with_url_does_not_claim_the_business_has_no_site():
+    from parse_leads import message
+
+    queued = Lead(_row(), None, False)
+    queued.classify()
+    draft = message(queued, "text").lower()
+    assert "on file" in draft
+    assert "haven't verified its current state" in draft
+    assert "didn't include a website address" not in draft
+
+
+def test_verify_call_opener_asks_about_a_missing_source_url_without_pitching():
+    from parse_leads import call_opener
+
+    row = _row()
+    row["Website"] = ""
+    queued = Lead(row, None, True)
+    queued.classify()
+    opener = call_opener(queued).lower()
+    assert "listing" in opener and "website address" in opener
+    assert "fixed-price sites" not in opener
+    assert "you have no website" not in opener
+
+
+def test_verify_call_opener_does_not_call_a_timeout_a_dead_site(monkeypatch):
+    from scraper import audit as audit_mod
+    from parse_leads import call_opener
+
+    class FailedPage:
+        html = ""
+        status = None
+        final_url = "https://acmeplumbing.com/"
+        elapsed_ms = 5000
+        error = "request timed out"
+
+    monkeypatch.setattr(audit_mod, "fetch_page", lambda url: FailedPage())
+    queued = Lead(_row(), audit_url("https://acmeplumbing.com/", "Acme Plumbing"), True)
+    queued.classify()
+    opener = call_opener(queued).lower()
+    assert "automated check" in opener
+    assert "isn't loading" not in opener
+    assert "fixed-price sites" not in opener
+
+
+def test_stale_audit_cannot_generate_a_sendable_defect_claim():
+    from scraper.audit import Finding
+    from parse_leads import message, call_opener
+
+    audit = AuditResult(
+        url="https://acmeplumbing.com/",
+        domain="acmeplumbing.com",
+        reachable=True,
+        health=35,
+        needs_rehab=True,
+        findings=[
+            Finding("NO_CONTACT", "No contact path", 65, "No tel/mailto/form",
+                    "There's no obvious way to reach you from the site."),
+        ],
+    )
+    queued = Lead(_row(), audit, False)
+    queued.classify()
+    assert queued.state == "verify"
+    draft = message(queued, "text").lower()
+    opener = call_opener(queued).lower()
+    assert "haven't verified its current state" in draft
+    assert "no obvious way to reach you" not in draft
+    assert "haven't verified its current state" in opener
+    assert "no obvious way to reach you" not in opener
+
+
+def test_hold_and_drop_leads_do_not_render_outreach_drafts():
+    from parse_leads import render_lead
+
+    held = _lead(Phone="", Email="")
+    held.classify()
+    assert held.state == "hold"
+    held_report = render_lead(1, held)
+    assert "No outreach draft" in held_report
+    assert "copy this" not in held_report
+
+    dropped = _lead(Phone="314-555-0199", Email="")
+    dropped.classify()
+    assert dropped.state == "drop"
+    dropped_report = render_lead(2, dropped)
+    assert "No outreach draft" in dropped_report
+    assert "copy this" not in dropped_report
+
+
+def test_missing_contact_markers_require_browser_verification(monkeypatch):
+    from scraper.scoring import score_lead
+
+    html = (
+        "<html><head><title>Acme Plumbing Services</title>"
+        '<meta name="description" content="Acme Plumbing provides plumbing and drain '
+        'services throughout the St. Louis area with experienced technicians.">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        "</head><body>"
+        + "<p>Acme Plumbing provides residential and commercial plumbing, drain "
+        "cleaning, water heater service, leak repairs, and scheduled maintenance.</p>" * 35
+        + "</body></html>"
+    )
+    _mock_fetch(monkeypatch, html)
+    audit = audit_url("https://acmeplumbing.com/", "Acme Plumbing Services")
+    assert audit.evidence.get("requires_human_review") is True
+    assert "client-rendered" in audit.evidence.get("review_reason", "")
+    assert audit.quotes(3) == []
+    assert "REVIEW REQUIRED" in audit.summary_line()
+
+    scored = score_lead(lead(website="https://acmeplumbing.com/"), audit)
+    assert scored.classification == REVIEW_REQUIRED
+    assert scored.opportunity == 0
+    assert scored.site_health is None
+
+
+def test_single_http_error_requires_confirmation_not_automatic_rehab():
+    from scraper.audit import AuditResult
+
+    audit = AuditResult(
+        url="https://acmeplumbing.com/",
+        reachable=True,
+        status=500,
+        health=20,
+        needs_rehab=True,
+        evidence={
+            "requires_human_review": True,
+            "review_reason": "a single request returned HTTP 500",
+        },
+    )
+    assert classify(lead(website="https://acmeplumbing.com/"), audit) == REVIEW_REQUIRED
+    assert "REVIEW REQUIRED" in audit.summary_line()
+    assert audit.quotes(3) == []
+
+
+def test_surface_report_does_not_call_unknown_files_missing():
+    from scraper.surfaces import Surface, SurfaceReport
+
+    report = SurfaceReport(
+        files={
+            "robots.txt": Surface(path="robots.txt", status=403, note="blocked"),
+            "sitemap.xml": Surface(path="sitemap.xml", status=404, absent=True),
+        }
+    )
+    assert report.missing == ["sitemap.xml"]
+    assert report.unknown == ["robots.txt"]
+
+
 def test_block_page_yields_no_defect_claims(monkeypatch):
     """A WAF stub used to be audited as the business's homepage.
 
@@ -728,8 +1105,8 @@ def test_block_page_yields_no_defect_claims(monkeypatch):
     assert r.needs_rehab is False, "a block page is not evidence of a bad site"
 
 
-def test_domain_serving_another_business_is_dead_not_healthy(monkeypatch):
-    """A plumber's domain still hosting a rival's blog scored as a healthy site."""
+def test_unconfirmed_page_identity_requires_review_not_an_accusation(monkeypatch):
+    """A name mismatch plus thin content is not proof the site belongs to a rival."""
     _mock_fetch(
         monkeypatch,
         "<html><head><title>Riverside Plumbing - My WordPress Blog</title></head>"
@@ -737,8 +1114,9 @@ def test_domain_serving_another_business_is_dead_not_healthy(monkeypatch):
         final_url="http://acmeplumbing.com/",
     )
     r = audit_url("http://acmeplumbing.com/", "Acme Plumbing Company")
-    assert r.serves_other_business
-    assert classify(lead(name="Acme Plumbing Company", website="http://acmeplumbing.com/"), r) == DEAD_SITE
+    assert not r.serves_other_business
+    assert r.evidence.get("requires_human_review") is True
+    assert classify(lead(name="Acme Plumbing Company", website="http://acmeplumbing.com/"), r) == REVIEW_REQUIRED
 
 
 def test_matching_business_name_is_never_called_someone_elses(monkeypatch):
@@ -866,6 +1244,22 @@ def test_persona_evidence_contains_no_invented_numbers():
     assert "4.9" not in blob
 
 
+def test_persona_treats_unverified_website_status_as_thin_evidence():
+    from scraper.persona import read_persona
+
+    persona = read_persona(
+        _scored(
+            classification="REQUIRES_HUMAN_REVIEW",
+            website="",
+            site_health=None,
+        ),
+        None,
+    )
+    assert persona.confidence == "thin"
+    assert any("website status is unverified" in item for item in persona.evidence)
+    assert persona.archetype == "Not enough data to read"
+
+
 def test_persona_flags_a_thin_read_when_there_is_no_voice():
     """Free OpenStreetMap record, no site text -- say so rather than guess."""
     from scraper.persona import read_persona
@@ -972,9 +1366,8 @@ OG_LESS_PAGE = (
     "</head><body>"
     + "<p>We fix leaks, replace water heaters and clear slow drains.</p>" * 300
     + '<a href="tel:3145550100">314-555-0100</a>'
-    # expansion_angle clears viewport, analytics and contact-form checks before
-    # it ever reaches the social-preview ones, so the fixture has to have all
-    # three or the test asserts on the wrong angle.
+    # The fixture includes the mobile viewport and a fast response so this
+    # test isolates the missing social-preview metadata.
     '<form action="/quote" method="post">'
     '<input name="phone" placeholder="Your number">'
     "<button>Request a quote</button></form>"
@@ -1002,15 +1395,11 @@ def test_missing_og_image_finding_names_its_subject(monkeypatch):
     assert "page head" not in og[0].detail
 
 
-def test_fact_stands_alone_and_spoken_is_the_readable_one():
-    """Two phrasings of one observation: a bullet to print, a line to say."""
+def test_optional_social_preview_finding_is_not_a_verified_prospect_fact():
+    """A missing OG image is an optimization note, not a site defect claim."""
     lead = _lead(audit="og")
-    assert lead.fact == "No social preview image", lead.fact
-    # `spoken` is the finding's quote, passed through friendly() so it can
-    # follow a colon with a lowercase letter.
-    assert lead.spoken.startswith("your site has no social preview image"), \
-        lead.spoken
-    assert lead.spoken != lead.fact
+    assert lead.fact == ""
+    assert lead.spoken == ""
 
 
 def test_answer_script_does_not_read_the_bullet_back_aloud():
@@ -1021,14 +1410,15 @@ def test_answer_script_does_not_read_the_bullet_back_aloud():
     """
     from parse_leads import call_opener
     out = call_opener(_lead(audit="og"))
-    assert "your site has no social preview image" in out, out
+    assert "your site has no social preview image" not in out
     assert "not present in the page head" not in out
+    assert "that's why i'm calling" in out.lower()
 
 
 # --------------------------------------------------------------------------- #
 # The social-preview angle
 # --------------------------------------------------------------------------- #
-# No og:* tags at all, so the preview really is a bare link.
+# No og:* tags; social platforms may still use page metadata as a fallback.
 NO_OG_PAGE = (
     "<html><head><title>Acme Plumbing</title>"
     '<meta name="description" content="Acme Plumbing is a local plumber '
@@ -1048,10 +1438,8 @@ NO_OG_PAGE = (
 def test_og_title_is_read_from_the_property_attribute(monkeypatch):
     """Open Graph tags carry `property=`, not `name=`.
 
-    The extractor only read `name`, so `og_title` was never populated for
-    standard markup -- and expansion_angle gates its "your links are bare
-    links" claim on that key. The claim therefore fired on every site,
-    including ones where every OG tag except the image was present.
+    The extractor must read the actual property value before describing what
+    metadata was or was not present in the page source.
     """
     _mock_fetch(monkeypatch, OG_LESS_PAGE)
     r = audit_url("https://acmeplumbing.com/", "Acme Plumbing")
@@ -1061,11 +1449,8 @@ def test_og_title_is_read_from_the_property_attribute(monkeypatch):
 
 
 def test_missing_preview_image_is_not_reported_as_a_bare_link(monkeypatch):
-    """Title and description are present, so a preview card does render.
-
-    Only the image is missing. Calling that a bare link is a claim the owner
-    can disprove by sharing their own link -- the same failure as the
-    "not present in the page head" fragment.
+    """The OG title and description are present, but a missing image tag does
+    not prove a social platform will omit its fallback image.
     """
     from parse_leads import expansion_angle
     _mock_fetch(monkeypatch, OG_LESS_PAGE)
@@ -1073,17 +1458,19 @@ def test_missing_preview_image_is_not_reported_as_a_bare_link(monkeypatch):
     lead.audit = audit_url("https://acmeplumbing.com/", "Acme Plumbing")
     angle = expansion_angle(lead)
     assert "bare link" not in angle, angle
-    assert "no picture" in angle, angle
-    assert angle, "the missing image is a real, checkable gap -- it must be used"
+    assert "didn't find an open graph preview-image tag" in angle, angle
+    assert "platforms may still choose a fallback image" in angle, angle
 
 
-def test_bare_link_claim_still_fires_without_any_og_tags(monkeypatch):
-    """With no OG tags at all the old wording is correct, so it stays."""
+def test_missing_og_title_is_described_as_a_source_observation(monkeypatch):
+    """No OG title tag is observable; a broken share preview is not guaranteed."""
     from parse_leads import expansion_angle
     _mock_fetch(monkeypatch, NO_OG_PAGE)
     lead = _lead()
     lead.audit = audit_url("https://acmeplumbing.com/", "Acme Plumbing")
     assert not lead.audit.evidence.get("og_title"), "fixture should have no og:title"
-    assert "bare links" in expansion_angle(lead)
+    angle = expansion_angle(lead)
+    assert "didn't find a standard open graph title tag" in angle
+    assert "may still fall back to the page title" in angle
 
 

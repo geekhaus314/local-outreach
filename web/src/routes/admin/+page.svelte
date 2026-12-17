@@ -124,6 +124,19 @@
     activeTab = tab as typeof activeTab;
   }
 
+  function classificationLabel(value: string): string {
+    const labels: Record<string, string> = {
+      NO_PRESENCE: 'No website verified',
+      SOCIAL_ONLY: 'Social profile only',
+      DEAD_SITE: 'Unavailable / misdirected',
+      NEEDS_REHAB: 'Verified site issues',
+      MARKETPLACE_ONLY: 'Directory listing only',
+      HAS_DECENT_SITE: 'Healthy site',
+      REQUIRES_HUMAN_REVIEW: 'Needs verification'
+    };
+    return labels[value] ?? value.replace(/_/g, ' ').toLowerCase();
+  }
+
   function tabLabel(tab: string): string {
     const labels: Record<string, string> = {
       pipeline: 'Pipeline',
@@ -255,7 +268,7 @@
                   <td class={styles.cellMuted}>{prospect.industry || '—'}</td>
                   <td><StatusBadge label={prospect.vertical} tone="accent" /></td>
                   <td class={styles.cellStrong}>{prospect.opportunity}</td>
-                  <td><StatusBadge label={prospect.classification} /></td>
+                  <td><StatusBadge label={classificationLabel(prospect.classification)} /></td>
                   <td><StatusBadge label={prospect.status} /></td>
                   <td>
                     <div class={styles.actions}>
@@ -303,7 +316,7 @@
                   <td class={styles.cellMuted}>{prospect.industry || '—'}</td>
                   <td><StatusBadge label={prospect.vertical} tone="accent" /></td>
                   <td class={styles.cellStrong}>{prospect.opportunity}</td>
-                  <td><StatusBadge label={prospect.classification} /></td>
+                  <td><StatusBadge label={classificationLabel(prospect.classification)} /></td>
                   <td>
                     {prospect.rating === null ? '—' : `${prospect.rating.toFixed(1)} (${prospect.reviewCount ?? 0})`}
                   </td>
