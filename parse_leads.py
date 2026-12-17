@@ -997,6 +997,11 @@ def render_lead(idx: int, lead: Lead) -> str:
             out.append(f"- {note}")
         out.append("")
 
+    if lead.state in (HOLD, DROP):
+        out.append("**No outreach draft**")
+        out.append("Resolve the blockers or remove this lead before contacting anyone.")
+        return "\n".join(out)
+
     # Email first: it does not interrupt the way a cold call does, and an
     # address here is one the business published on its own site. Text is the
     # fallback when there is no mailbox.
