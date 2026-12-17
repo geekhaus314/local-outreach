@@ -500,7 +500,8 @@ def test_message_does_not_repeat_itself_as_an_evidence_list():
                          **{"Pitch Facts": "No website is attached to their "
                                            "Google Business Profile."}), "text")
     assert "What I actually found" not in msg
-    assert msg.lower().count("couldn't turn up a website") == 1
+    assert "didn't include a website address" in msg.lower()
+    assert "couldn't turn up a website" not in msg.lower()
 
 
 def test_message_never_claims_to_have_seen_a_google_listing():
@@ -1234,15 +1235,11 @@ def test_missing_og_image_finding_names_its_subject(monkeypatch):
     assert "page head" not in og[0].detail
 
 
-def test_fact_stands_alone_and_spoken_is_the_readable_one():
-    """Two phrasings of one observation: a bullet to print, a line to say."""
+def test_optional_social_preview_finding_is_not_a_verified_prospect_fact():
+    """A missing OG image is an optimization note, not a site defect claim."""
     lead = _lead(audit="og")
-    assert lead.fact == "No social preview image", lead.fact
-    # `spoken` is the finding's quote, passed through friendly() so it can
-    # follow a colon with a lowercase letter.
-    assert lead.spoken.startswith("your site has no social preview image"), \
-        lead.spoken
-    assert lead.spoken != lead.fact
+    assert lead.fact == ""
+    assert lead.spoken == ""
 
 
 def test_answer_script_does_not_read_the_bullet_back_aloud():
@@ -1253,8 +1250,9 @@ def test_answer_script_does_not_read_the_bullet_back_aloud():
     """
     from parse_leads import call_opener
     out = call_opener(_lead(audit="og"))
-    assert "your site has no social preview image" in out, out
+    assert "your site has no social preview image" not in out
     assert "not present in the page head" not in out
+    assert "that's why i'm calling" in out.lower()
 
 
 # --------------------------------------------------------------------------- #
@@ -1305,17 +1303,19 @@ def test_missing_preview_image_is_not_reported_as_a_bare_link(monkeypatch):
     lead.audit = audit_url("https://acmeplumbing.com/", "Acme Plumbing")
     angle = expansion_angle(lead)
     assert "bare link" not in angle, angle
-    assert "no picture" in angle, angle
-    assert angle, "the missing image is a real, checkable gap -- it must be used"
+    assert "didn't find an open graph preview-image tag" in angle, angle
+    assert "platforms may still choose a fallback image" in angle, angle
 
 
-def test_bare_link_claim_still_fires_without_any_og_tags(monkeypatch):
-    """With no OG tags at all the old wording is correct, so it stays."""
+def test_missing_og_title_is_described_as_a_source_observation(monkeypatch):
+    """No OG title tag is observable; a broken share preview is not guaranteed."""
     from parse_leads import expansion_angle
     _mock_fetch(monkeypatch, NO_OG_PAGE)
     lead = _lead()
     lead.audit = audit_url("https://acmeplumbing.com/", "Acme Plumbing")
     assert not lead.audit.evidence.get("og_title"), "fixture should have no og:title"
-    assert "bare links" in expansion_angle(lead)
+    angle = expansion_angle(lead)
+    assert "didn't find a standard open graph title tag" in angle
+    assert "may still fall back to the page title" in angle
 
 
