@@ -224,8 +224,9 @@ class AuditResult:
 
     def quotes(self, n: int = 3) -> list[str]:
         # An ambiguous observation is not a prospect-facing fact until reviewed.
-        if self.evidence.get("requires_human_review") and not (
-            self.is_parked or self.serves_other_business
+        if (
+            (self.evidence.get("requires_human_review") or self.redirected_domain)
+            and not (self.is_parked or self.serves_other_business)
         ):
             return []
         findings = [
@@ -240,10 +241,14 @@ class AuditResult:
             return f"AUDIT INCONCLUSIVE (automated request blocked, HTTP {self.status or 'unknown'})"
         if not self.reachable:
             return f"AUDIT INCONCLUSIVE ({self.error or 'no response'})"
-        if self.evidence.get("requires_human_review") and not (
-            self.is_parked or self.serves_other_business
+        if (
+            (self.evidence.get("requires_human_review") or self.redirected_domain)
+            and not (self.is_parked or self.serves_other_business)
         ):
-            reason = self.evidence.get("review_reason", "automated evidence needs confirmation")
+            reason = self.evidence.get(
+                "review_reason",
+                "the domain redirects elsewhere; confirm whether this is an intentional move",
+            )
             return f"REVIEW REQUIRED ({reason})"
         if not self.needs_rehab:
             return "LIVE, no major issues detected"
