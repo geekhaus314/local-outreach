@@ -1079,6 +1079,19 @@ def test_single_http_error_requires_confirmation_not_automatic_rehab():
     assert audit.quotes(3) == []
 
 
+def test_surface_report_does_not_call_unknown_files_missing():
+    from scraper.surfaces import Surface, SurfaceReport
+
+    report = SurfaceReport(
+        files={
+            "robots.txt": Surface(path="robots.txt", status=403, note="blocked"),
+            "sitemap.xml": Surface(path="sitemap.xml", status=404, absent=True),
+        }
+    )
+    assert report.missing == ["sitemap.xml"]
+    assert report.unknown == ["robots.txt"]
+
+
 def test_block_page_yields_no_defect_claims(monkeypatch):
     """A WAF stub used to be audited as the business's homepage.
 
