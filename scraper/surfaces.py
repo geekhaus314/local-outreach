@@ -116,7 +116,16 @@ class SurfaceReport:
 
     @property
     def missing(self) -> list[str]:
-        return [p for p, s in self.files.items() if not s.present]
+        """Files confirmed absent by a clean 404/410 response."""
+        return [path for path, surface in self.files.items() if surface.absent]
+
+    @property
+    def unknown(self) -> list[str]:
+        """Files whose presence could not be established."""
+        return [
+            path for path, surface in self.files.items()
+            if not surface.present and not surface.absent
+        ]
 
     def has(self, path: str) -> bool:
         s = self.files.get(path)
