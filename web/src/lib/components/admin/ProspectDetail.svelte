@@ -83,6 +83,19 @@
     }
   }
 
+  function classificationLabel(value: string): string {
+    const labels: Record<string, string> = {
+      NO_PRESENCE: 'No website verified',
+      SOCIAL_ONLY: 'Social profile only',
+      DEAD_SITE: 'Unavailable / misdirected',
+      NEEDS_REHAB: 'Verified site issues',
+      MARKETPLACE_ONLY: 'Directory listing only',
+      HAS_DECENT_SITE: 'Healthy site',
+      REQUIRES_HUMAN_REVIEW: 'Needs verification'
+    };
+    return labels[value] ?? value.replaceAll('_', ' ').toLowerCase();
+  }
+
   function parseFindings(raw: string): string[] {
     try {
       const parsed = JSON.parse(raw);
@@ -133,7 +146,7 @@
       </div>
       <div class={styles.detailItem}>
         <span class={styles.detailLabel}>Classification</span>
-        <span class={styles.detailValue}><StatusBadge label={detail.prospect.classification} /></span>
+        <span class={styles.detailValue}><StatusBadge label={classificationLabel(detail.prospect.classification)} /></span>
       </div>
       <div class={styles.detailItem}>
         <span class={styles.detailLabel}>Website</span>
