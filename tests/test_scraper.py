@@ -948,6 +948,39 @@ def test_missing_audit_with_url_does_not_claim_the_business_has_no_site():
     assert "didn't include a website address" not in draft
 
 
+def test_verify_call_opener_asks_about_a_missing_source_url_without_pitching():
+    from parse_leads import call_opener
+
+    row = _row()
+    row["Website"] = ""
+    queued = Lead(row, None, True)
+    queued.classify()
+    opener = call_opener(queued).lower()
+    assert "listing" in opener and "website address" in opener
+    assert "fixed-price sites" not in opener
+    assert "you have no website" not in opener
+
+
+def test_verify_call_opener_does_not_call_a_timeout_a_dead_site(monkeypatch):
+    from scraper import audit as audit_mod
+    from parse_leads import call_opener
+
+    class FailedPage:
+        html = ""
+        status = None
+        final_url = "https://acmeplumbing.com/"
+        elapsed_ms = 5000
+        error = "request timed out"
+
+    monkeypatch.setattr(audit_mod, "fetch_page", lambda url: FailedPage())
+    queued = Lead(_row(), audit_url("https://acmeplumbing.com/", "Acme Plumbing"), True)
+    queued.classify()
+    opener = call_opener(queued).lower()
+    assert "automated check" in opener
+    assert "isn't loading" not in opener
+    assert "fixed-price sites" not in opener
+
+
 def test_block_page_yields_no_defect_claims(monkeypatch):
     """A WAF stub used to be audited as the business's homepage.
 
