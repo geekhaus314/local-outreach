@@ -293,10 +293,11 @@ class Lead:
             return f"{a.domain} redirects away from your business"
         if a and a.is_parked:
             return f"{a.domain} is a parked placeholder page"
-        if a and not a.reachable:
-            return f"{a.domain} does not load"
-        if a and a.blocked:
-            return f"{a.domain} would not load for an automated request"
+        # A timeout, connection failure, or automated block is not proof
+        # that the business website is down. It creates a review task, not a
+        # sendable fact.
+        if a and (a.blocked or not a.reachable):
+            return ""
         if a and a.findings:
             top = max(a.findings, key=lambda f: f.penalty)
             return top.detail
@@ -385,13 +386,21 @@ class Lead:
             ]
             return
 
-        if self.audit and self.audit.blocked:
+        if self.audit and (self.audit.blocked or not self.audit.reachable):
             self.state = VERIFY
-            self.notes.append(
-                f"{self.audit.domain} refused an automated request "
-                f"(HTTP {self.audit.status}). Open it in a browser before you "
-                f"claim anything about it."
-            )
+            if self.audit.blocked:
+                self.notes.append(
+                    f"{self.audit.domain} refused an automated request "
+                    f"(HTTP {self.audit.status}). Open it in a browser before you "
+                    f"claim anything about it."
+                )
+            else:
+                self.notes.append(
+                    f"The automated check could not verify {self.audit.domain} "
+                    f"({self.audit.error or 'no response'}). Open it in a normal "
+                    "browser; do not describe the site as down unless that check "
+                    "also fails."
+                )
             return
 
         if self.healthy or self.cls == "HAS_DECENT_SITE":
@@ -467,8 +476,8 @@ def email_subject(lead: Lead) -> str:
     a = lead.audit
     if a and a.serves_other_business:
         return "Your web address is showing a different business"
-    if a and (a.redirected_domain or a.is_parked or not a.reachable):
-        return "Your website isn't loading"
+    if a and (a.redirected_domain or a.is_parked):
+        return "Your web address may be misdirected"
     if lead.state == EXPAND:
         return f"One idea for {lead.name}'s site"
     return f"Quick question about {lead.name}'s website"
@@ -479,6 +488,11 @@ def check_step(lead: Lead) -> str:
     a = lead.audit
     if a and a.blocked:
         return f"Open {a.domain} in a normal browser. If it looks broken there, send."
+    if a and not a.reachable:
+        return (
+            f"Open {a.domain} in a normal browser. The automated request failed "
+            f"({a.error or 'no response'}); do not assume the site is down."
+        )
     if not lead.website:
         return (
             f"Search \"{lead.name} {lead.address or lead.phone}\" in a browser. "
