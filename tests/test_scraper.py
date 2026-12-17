@@ -747,6 +747,45 @@ def test_no_false_analytics_claim_when_tag_manager_present(monkeypatch):
     assert r.evidence["has_analytics"] is True
 
 
+def test_optional_growth_signals_do_not_make_a_working_site_need_rehab(monkeypatch):
+    html = (
+        "<html><head><title>Acme Plumbing and Drain Services</title>"
+        '<meta name="description" content="Acme Plumbing provides drain cleaning, '
+        'water heater repair and plumbing services throughout the St. Louis area.">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        "</head><body>"
+        + "<p>Family-owned plumbing service with clear scheduling and service information.</p>" * 90
+        + '<a href="tel:3145550100">Call Acme</a>'
+        + '<form action="/contact" method="post"><input name="name"></form>'
+        + "</body></html>"
+    )
+    _mock_fetch(monkeypatch, html)
+    result = audit_url("https://acmeplumbing.com/", "Acme Plumbing")
+    codes = {finding.code for finding in result.findings}
+    assert {"NO_ANALYTICS", "NO_PROOF", "NO_BOOKING"}.issubset(codes)
+    assert result.needs_rehab is False
+    assert result.health >= 95
+    assert result.evidence["quality_penalty"] == 0
+    assert result.evidence["opportunity_penalty"] > 0
+
+
+def test_missing_mobile_viewport_remains_a_material_site_defect(monkeypatch):
+    html = (
+        "<html><head><title>Acme Plumbing and Drain Services</title>"
+        '<meta name="description" content="Acme Plumbing provides drain cleaning, '
+        'water heater repair and plumbing services throughout the St. Louis area.">'
+        "</head><body>"
+        + "<p>Family-owned plumbing service with clear scheduling and service information.</p>" * 90
+        + '<a href="tel:3145550100">Call Acme</a>'
+        + '<form action="/contact" method="post"><input name="name"></form>'
+        + "</body></html>"
+    )
+    _mock_fetch(monkeypatch, html)
+    result = audit_url("https://acmeplumbing.com/", "Acme Plumbing")
+    assert result.evidence["quality_penalty"] >= 50
+    assert result.needs_rehab is True
+
+
 def test_block_page_yields_no_defect_claims(monkeypatch):
     """A WAF stub used to be audited as the business's homepage.
 
