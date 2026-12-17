@@ -605,11 +605,23 @@ def message(lead: Lead, channel: str) -> str:
             f"No cost to look at."
         )
 
-    elif a and (a.is_parked or not a.reachable):
+    elif a and (a.blocked or not a.reachable):
+        # Automated blocks and failed fetches cannot support a website-defect
+        # claim. The only safe draft is a neutral request to verify the URL.
+        lines.append(
+            f"Hi -- {SENDER} here, I build websites out of {SENDER_CITY}. I tried "
+            f"to check {a.domain}, but couldn't complete an automated check. "
+            "I don't want to assume there's a problem based on that alone."
+        )
+        lines.append(
+            "Could you confirm whether this is the best website address for "
+            f"{lead.name}?"
+        )
+
+    elif a and a.is_parked:
         lines.append(
             f"Hi -- {SENDER} here, I build websites out of {SENDER_CITY}. "
-            f"{a.domain} isn't loading for me -- anyone trying to look you up gets "
-            f"nothing."
+            f"{a.domain} is showing a parked placeholder page."
         )
         lines.append(
             f"I build fast one-page sites for {trade} with a form that texts you "
