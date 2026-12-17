@@ -158,27 +158,19 @@ def classify(raw: RawLead, audit: AuditResult | None) -> str:
             return SOCIAL_ONLY
         return MARKETPLACE
 
-    # An absent audit is not evidence of a broken website. Likewise, a WAF,
-    # timeout, DNS/client failure, or other inconclusive fetch must be reviewed
-    # rather than converted into a defect claim.
-    if audit is None or audit.blocked or (not audit.reachable and audit.status is None):
+    # Missing, blocked, failed, or ambiguous audits are not evidence of a
+    # broken website. Cross-domain redirects, unconfirmed identity, missing
+    # contact controls, and one-off HTTP errors require a browser check.
+    if audit is None or audit.blocked or not audit.reachable:
         return REVIEW_REQUIRED
 
-    if not audit.reachable:
-        return REVIEW_REQUIRED
     if audit.is_parked:
         return DEAD_SITE
-    # Their domain does not even point at their business any more. For outreach
-    # this is the strongest possible version of "you have no site": they are
-    # actively paying for a domain they do not use.
-    if audit.redirected_domain:
-        return DEAD_SITE
-    # Same problem, harder to see: the domain still answers, still looks like a
-    # real site, and belongs to a different company. Classifying it as a healthy
-    # site was how a plumber with a hijacked web address ended up on the skip
-    # list.
+    # A positively identified different business is a verified mismatch.
     if audit.serves_other_business:
         return DEAD_SITE
+    if audit.redirected_domain or audit.evidence.get("requires_human_review"):
+        return REVIEW_REQUIRED
     if audit.needs_rehab:
         return NEEDS_REHAB
     return HAS_SITE
