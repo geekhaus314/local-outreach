@@ -1083,6 +1083,13 @@ def call_opener(lead: Lead) -> str:
     if lead.state == VERIFY:
         if a and (a.blocked or not a.reachable):
             reason = "an automated check could not verify the website"
+        elif a and a.redirected_domain:
+            reason = (
+                "the address redirects to another domain, which may be an "
+                "intentional domain change"
+            )
+        elif a and a.evidence.get("requires_human_review"):
+            reason = "the automated check found something that needs a manual browser check"
         elif not lead.website:
             reason = "the business listing did not include a website address"
         else:
