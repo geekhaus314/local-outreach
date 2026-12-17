@@ -826,8 +826,8 @@ def audit_url(url: str, business_name: str = "") -> AuditResult:
     # Runs last, and only for sites that are actually alive. Every finding here
     # is penalty 0 on purpose: these are improvements, not defects, and charging
     # for them would drag healthy sites over the NEEDS_REHAB line above. They
-    # exist so that a business with a good site still has something true to be
-    # pitched -- see scraper/surfaces.py.
+    # remain visible as optional observations in the audit report. They do
+    # not qualify a lead or become prospect-facing defect claims.
     if res.reachable and not res.is_parked and not res.serves_other_business:
         for key, present in check_metadata(html).items():
             res.evidence[f"meta_{key}"] = present
@@ -858,15 +858,14 @@ def audit_url(url: str, business_name: str = "") -> AuditResult:
                         res.findings.append(
                             Finding("ROBOTS_BLOCKS_ALL", "robots.txt blocks all crawlers", 40,
                                     "robots.txt contains 'Disallow: /'",
-                                    "Your robots.txt tells search engines not to "
-                                    "index anything on your site, which means you've "
-                                    "dropped out of search results entirely.")
+                                    "Your robots.txt contains Disallow: /, which asks compliant crawlers not "
+                                    "to crawl the site. Confirm this is intentional; "
+                                    "it does not prove the site has disappeared from search.")
                         )
                     continue
                 if not surface.absent:
-                    # We never found out. Saying "you have no ads.txt" because
-                    # the request timed out is exactly the kind of claim that
-                    # discredits the whole report, so nothing is claimed.
+                    # We never found out. A failed request is not evidence that
+                    # an optional root file is absent, so nothing is claimed.
                     continue
                 res.findings.append(
                     Finding(f"NO_{path.replace('.', '_').upper()}", spec["label"], 0,
