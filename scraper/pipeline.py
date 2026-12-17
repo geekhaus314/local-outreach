@@ -33,6 +33,7 @@ from .scoring import (
     NEEDS_REHAB,
     NO_PRESENCE,
     SOCIAL_ONLY,
+    REVIEW_REQUIRED,
     ScoredLead,
     lead_sort_key,
     score_lead,
@@ -45,6 +46,7 @@ BUCKET_ORDER = {
     MARKETPLACE: 3,
     NEEDS_REHAB: 4,
     HAS_SITE: 5,
+    REVIEW_REQUIRED: 6,
 }
 
 
