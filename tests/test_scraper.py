@@ -32,6 +32,7 @@ from scraper.scoring import (
     MARKETPLACE,
     NEEDS_REHAB,
     NO_PRESENCE,
+    REVIEW_REQUIRED,
     SOCIAL_ONLY,
     classify,
     opportunity_score,
@@ -109,6 +110,30 @@ def test_own_domain_is_not_classified_as_special():
     a = AuditResult(url="https://smithplumbing.com", reachable=True, health=90,
                     needs_rehab=False)
     assert classify(lead(website="https://smithplumbing.com"), a) == HAS_SITE
+
+
+def test_unreviewed_own_domain_is_not_assumed_to_need_rehab():
+    assert classify(lead(website="https://example.com"), None) == REVIEW_REQUIRED
+
+
+def test_blocked_site_requires_human_review_not_a_defect_claim():
+    audit = AuditResult(url="https://example.com", reachable=True, status=403,
+                        blocked=True, health=50, needs_rehab=False)
+    scored = score_lead(lead(website="https://example.com"), audit)
+    assert scored.classification == REVIEW_REQUIRED
+    assert scored.opportunity == 0
+    assert scored.site_health == 50
+    assert not any("no mobile" in fact.lower() or "no meta" in fact.lower()
+                   for fact in scored.pitch_facts)
+
+
+def test_unreachable_fetch_is_not_automatically_a_dead_site():
+    audit = AuditResult(url="https://example.com", reachable=False,
+                        error="request timed out", health=0, needs_rehab=True)
+    scored = score_lead(lead(website="https://example.com"), audit)
+    assert scored.classification == REVIEW_REQUIRED
+    assert scored.opportunity == 0
+    assert scored.pitch_facts == []
 
 
 def test_dead_when_redirects_to_other_business():
