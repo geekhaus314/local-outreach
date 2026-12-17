@@ -224,10 +224,13 @@ class AuditResult:
 
     def quotes(self, n: int = 3) -> list[str]:
         # An ambiguous observation is not a prospect-facing fact until reviewed.
-        if (
-            (self.evidence.get("requires_human_review") or self.redirected_domain)
-            and not (self.is_parked or self.serves_other_business)
-        ):
+        if self.serves_other_business:
+            return [
+                f"{self.domain} serves a page identified as {self.serves_other_business}."
+            ]
+        if self.is_parked:
+            return [f"{self.domain} is a parked placeholder page."]
+        if self.evidence.get("requires_human_review") or self.redirected_domain:
             return []
         findings = [
             finding for finding in self.findings
@@ -241,10 +244,11 @@ class AuditResult:
             return f"AUDIT INCONCLUSIVE (automated request blocked, HTTP {self.status or 'unknown'})"
         if not self.reachable:
             return f"AUDIT INCONCLUSIVE ({self.error or 'no response'})"
-        if (
-            (self.evidence.get("requires_human_review") or self.redirected_domain)
-            and not (self.is_parked or self.serves_other_business)
-        ):
+        if self.serves_other_business:
+            return f"VERIFIED SITE IDENTITY MISMATCH ({self.serves_other_business})"
+        if self.is_parked:
+            return "VERIFIED PARKED PLACEHOLDER"
+        if self.evidence.get("requires_human_review") or self.redirected_domain:
             reason = self.evidence.get(
                 "review_reason",
                 "the domain redirects elsewhere; confirm whether this is an intentional move",
