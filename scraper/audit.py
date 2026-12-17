@@ -1,13 +1,15 @@
 """Website auditor.
 
-This is the part that actually answers "do they desperately need a site?", because
-"no website listed" is only one of the ways a business ends up invisible. A live
-site from 2014 with no mobile view, no way to book, and a dead contact form is a
-*better* prospect than no site at all: the owner thinks they're online, so they
-never prioritise it, and the evidence for the pitch is concrete and checkable.
+This module separates material, observable defects from optional growth signals.
+Only material defects influence website health, and only findings that have
+sufficient evidence may be used in prospect-facing copy. A missing analytics
+marker, booking widget, trust badge, or modern framework is not proof that a
+working business site is bad.
 
-Every finding carries a penalty and a ``quote`` -- a short factual statement that
-is safe to put in front of the prospect without embellishment.
+Some observations remain ambiguous even after an HTTP fetch: a blocked request,
+a cross-domain redirect, a missing contact control, or a thin client-rendered
+page must be reviewed in a normal browser before a lead is qualified. The audit
+records those observations without turning them into claims.
 """
 
 from __future__ import annotations
@@ -66,13 +68,11 @@ BLOCKED_STATUSES = frozenset({401, 403, 406, 418, 429, 451, 503})
 QUALITY_SCORE_CODES = frozenset({
     "NO_TITLE", "NO_META_DESC", "NO_MOBILE", "WP_EOL", "SLOW",
     "NO_CONTACT", "SERVER_ERROR", "HTTP_404", "SSL_BROKEN",
-    "DOMAIN_REDIRECT", "PARKED", "SITE_IS_OTHER_BUSINESS",
-    "THIN_CONTENT", "PLACEHOLDER", "MIXED_CONTENT", "INSECURE_FORM",
+    "PARKED", "THIN_CONTENT", "PLACEHOLDER", "MIXED_CONTENT", "INSECURE_FORM",
 })
 CRITICAL_DEFECT_CODES = frozenset({
     "NO_CONTACT", "SERVER_ERROR", "HTTP_404", "SSL_BROKEN",
-    "INSECURE_FORM", "DOMAIN_REDIRECT", "PARKED",
-    "SITE_IS_OTHER_BUSINESS", "PLACEHOLDER", "WP_EOL",
+    "INSECURE_FORM", "PARKED", "PLACEHOLDER", "WP_EOL",
 })
 REHAB_SCORE_THRESHOLD = 50
 
@@ -223,7 +223,11 @@ class AuditResult:
         return sorted(self.findings, key=lambda f: -f.penalty)[:n]
 
     def quotes(self, n: int = 3) -> list[str]:
-        # Only evidence-backed material defects belong in prospect-facing copy.
+        # An ambiguous observation is not a prospect-facing fact until reviewed.
+        if self.evidence.get("requires_human_review") and not (
+            self.is_parked or self.serves_other_business
+        ):
+            return []
         findings = [
             finding for finding in self.findings
             if finding.code in QUALITY_SCORE_CODES
@@ -236,6 +240,11 @@ class AuditResult:
             return f"AUDIT INCONCLUSIVE (automated request blocked, HTTP {self.status or 'unknown'})"
         if not self.reachable:
             return f"AUDIT INCONCLUSIVE ({self.error or 'no response'})"
+        if self.evidence.get("requires_human_review") and not (
+            self.is_parked or self.serves_other_business
+        ):
+            reason = self.evidence.get("review_reason", "automated evidence needs confirmation")
+            return f"REVIEW REQUIRED ({reason})"
         if not self.needs_rehab:
             return "LIVE, no major issues detected"
         findings = [
@@ -416,26 +425,38 @@ def audit_url(url: str, business_name: str = "") -> AuditResult:
     final_domain = registrable_domain(res.final_url or url)
     if final_domain and orig_domain and final_domain != orig_domain:
         res.redirected_domain = final_domain
+        res.evidence["requires_human_review"] = True
+        res.evidence["review_reason"] = (
+            "the domain redirects to another domain; this may be an intentional rebrand or move"
+        )
         res.findings.append(
-            Finding("DOMAIN_REDIRECT", "Domain points at a different business", 65,
-                    f"{orig_domain} -> {final_domain}",
-                    f"The web address listed for your business doesn't go to your "
-                    f"business -- {orig_domain} just redirects to {final_domain}.")
+            Finding(
+                "DOMAIN_REDIRECT",
+                "Cross-domain redirect (verify destination)",
+                0,
+                f"{orig_domain} -> {final_domain}",
+                "",
+            )
         )
 
 
     if res.status and res.status >= 500:
+        res.evidence["requires_human_review"] = True
+        res.evidence["review_reason"] = (
+            f"a single request returned HTTP {res.status}; confirm the response in a browser"
+        )
         res.findings.append(
-            Finding("SERVER_ERROR", "Server error", 80,
-                    f"Returned HTTP {res.status}",
-                    f"Your site returned a {res.status} error when I tried to load it.")
+            Finding("SERVER_ERROR", "Server returned an HTTP error", 80,
+                    f"Returned HTTP {res.status}", "")
         )
     elif res.status == 404:
+        res.evidence["requires_human_review"] = True
+        res.evidence["review_reason"] = (
+            "a single request returned HTTP 404; confirm the page and URL in a browser"
+        )
         res.findings.append(
-            Finding("HTTP_404", "Page not found", 70,
-                    "Returned HTTP 404",
-                    "The web address listed for your business returns a "
-                    "'page not found' error.")
+            Finding("HTTP_404", "Server returned HTTP 404", 70,
+                    "Returned HTTP 404", "")
         )
 
     # ---- final HTTPS state --------------------------------------------- #
@@ -583,11 +604,19 @@ def audit_url(url: str, business_name: str = "") -> AuditResult:
     )
 
     if not has_phone and not has_mail and not has_form:
+        res.evidence["requires_human_review"] = True
+        res.evidence["review_reason"] = (
+            "no tel, mailto, or form marker was found in the HTML; verify any "
+            "client-rendered or external contact control"
+        )
         res.findings.append(
-            Finding("NO_CONTACT", "No way to make contact", 65,
-                    "No tel:, no mailto:, no form",
-                    "There's no phone link, no email link and no contact form on "
-                    "your site -- a visitor has no obvious way to reach you.")
+            Finding(
+                "NO_CONTACT",
+                "No contact path detected in fetched HTML",
+                65,
+                "No tel:, mailto:, or form marker in the fetched HTML",
+                "",
+            )
         )
     elif has_phone and not has_form and not has_booking:
         res.findings.append(
@@ -637,16 +666,23 @@ def audit_url(url: str, business_name: str = "") -> AuditResult:
         and looks_abandoned
         and not (distinctive & page_words)
     ):
-        res.serves_other_business = title[:80] or "an unrelated page"
+        # Absence of the expected name is not proof that the domain belongs to
+        # another company. Brand names, DBAs, and client-rendered pages can all
+        # differ from the listing name. Keep this as a review cue only.
+        res.evidence["requires_human_review"] = True
+        res.evidence["review_reason"] = (
+            "the business name was not confirmed in the fetched page; verify "
+            "the site's identity before making any claim"
+        )
         res.findings.append(
-            Finding("SITE_IS_OTHER_BUSINESS",
-                    "Domain serves a different business", 80,
-                    f"page is titled {res.serves_other_business!r}, "
-                    f"expected {business_name!r}; no contact paths, "
-                    f"{text_len} chars of text",
-                    f"Your web address doesn't show your business any more -- "
-                    f"it loads a page for somebody else "
-                    f"(titled \"{res.serves_other_business}\").")
+            Finding(
+                "SITE_IDENTITY_UNVERIFIED",
+                "Could not confirm site identity",
+                0,
+                f"Expected name {business_name!r} was not found in the fetched "
+                f"title/text sample ({text_len} visible text characters)",
+                "",
+            )
         )
 
     # ---- thin content --------------------------------------------------- #
