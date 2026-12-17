@@ -429,22 +429,10 @@ class Lead:
 
         if not self.website:
             self.state = VERIFY
-            if "overpass" in self.sources:
-                self.notes.append(
-                    "no site on the record, and the record is a free OpenStreetMap "
-                    "extract where a missing website tag usually means nobody filled "
-                    "it in, not that there is no site"
-                )
-            elif "gmaps" in self.sources:
-                self.notes.append(
-                    "no site on their Google Maps listing (scraped record). A missing "
-                    "website in Google Maps usually means they have none, but worth "
-                    "one confirmation search before sending"
-                )
-            else:
-                self.notes.append(
-                    "no site on record; confirm with one search before sending"
-                )
+            self.notes.append(
+                "The source record did not include a website URL. Confirm the "
+                "business's actual web presence before treating this as a website gap."
+            )
             return
 
         self.state = HOLD
