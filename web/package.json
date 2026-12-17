@@ -14,7 +14,8 @@
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "deploy": "npm run build && wrangler pages deploy .svelte-kit/cloudflare --project-name stlouiswebmaster",
     "db:migrate:local": "wrangler d1 migrations apply local-outreach --local",
-    "db:migrate:remote": "wrangler d1 migrations apply local-outreach --remote"
+    "db:migrate:remote": "wrangler d1 migrations apply local-outreach --remote",
+    "prebuild": "svelte-kit sync"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20260905.1",
