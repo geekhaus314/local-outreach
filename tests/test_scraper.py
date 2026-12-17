@@ -89,8 +89,14 @@ def test_registrable_domain(raw, expected):
 # --------------------------------------------------------------------------- #
 # Classification
 # --------------------------------------------------------------------------- #
-def test_no_website_is_no_presence():
-    assert classify(lead(website=""), None) == NO_PRESENCE
+def test_missing_website_field_requires_verification():
+    assert classify(lead(website=""), None) == REVIEW_REQUIRED
+
+
+def test_explicitly_verified_missing_website_is_no_presence():
+    raw = lead(website="")
+    raw.raw["website_absence_verified"] = True
+    assert classify(raw, None) == NO_PRESENCE
 
 
 def test_facebook_is_social_only():
@@ -159,11 +165,12 @@ def test_no_presence_outranks_healthy_site_on_need():
         score_lead(lead(website="https://x.com"), a).need_score
 
 
-def test_strong_reputation_beats_empty_listing():
+def test_strong_reputation_is_separate_from_verified_website_need():
     strong = score_lead(lead(website="", rating=4.8, reviews=420), None)
     weak = score_lead(lead(name="New Guy Plumbing", website="", rating=None, reviews=0), None)
     assert strong.value_score > weak.value_score
-    assert strong.opportunity > weak.opportunity
+    assert strong.opportunity == 0
+    assert weak.opportunity == 0
 
 
 def test_roofing_outranks_retail_on_value():
