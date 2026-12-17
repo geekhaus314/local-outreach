@@ -813,8 +813,8 @@ def audit_url(url: str, business_name: str = "") -> AuditResult:
         finding.code in CRITICAL_DEFECT_CODES for finding in res.findings
     )
     res.evidence["quality_penalty"] = quality_penalty
-    res.evidence["opportunity_penalty"] = sum(
-        finding.penalty for finding in res.findings
+    res.evidence["opportunity_signal_count"] = sum(
+        1 for finding in res.findings
         if finding.code not in QUALITY_SCORE_CODES
     )
     res.needs_rehab = (
