@@ -1,38 +1,11 @@
-"""Presence files and metadata -- what a site leaves on the table without
-looking broken.
+"""Optional presence files and metadata -- observations, not defects.
 
-Every other check in the auditor asks "is this site broken?". These ask "is this
-site leaving money on the table", which is a different conversation, and the only
-one available when the site is already fine. That distinction is the whole reason
-this lives in its own module.
+These checks describe what appeared in the fetched HTML or at a conventional
+root path. They are not requirements, do not affect website health or lead
+qualification, and must not be turned into prospect-facing defect claims.
 
-It matters for outreach because a business with a healthy site is not a lost
-lead, it is a lead whose pitch cannot be a defect list. What is left is a short,
-specific, checkable list of things a competent developer would add anyway:
-
-  robots.txt      crawler instructions. Absent means you are asking every bot to
-                  take your whole site on trust.
-  sitemap.xml     the map search engines actually read. Absent on a site with
-                  service-area pages means those pages are being found by luck.
-  ads.txt         Google requires any business running call or lead-gen ads to
-                  declare itself in ads.txt, and will suspend the account if it
-                  does not. A roofer spending on Google Ads without one is
-                  non-compliant today, and does not know it.
-  security.txt    RFC 9116. How to reach someone when a vulnerability turns up.
-                  Free credibility with any business that handles payments or
-                  customer details, and there is almost never one.
-  llms.txt        the emerging convention for telling AI assistants what a
-                  business actually does and which pages to quote. New enough
-                  that "nobody has this yet" is a real observation.
-
-**Every finding here carries a penalty of zero.** These are improvements, not
-defects. Charging for them would push healthy sites across the
-``penalty >= 30`` threshold in audit.py and reclassify working businesses as
-broken, which is exactly backwards. They inform the pitch; they never move a
-score or a classification.
-
-The fetch of four small text files per site is skipped for sites that are
-already unambiguously broken -- a parked domain does not need an ads.txt audit.
+Only a clean 404/410 establishes that a root file was absent. A timeout,
+refused connection, bot block, or 5xx means the check did not find out.
 """
 
 from __future__ import annotations
@@ -48,45 +21,27 @@ from .http_client import fetch_page
 # The sentence is a fact about the file, not an opinion about the business.
 TEXT_SURFACES: dict[str, dict[str, str]] = {
     "robots.txt": {
-        "label": "No robots.txt",
-        "why": "crawler instructions",
+        "label": "No robots.txt at site root",
+        "why": "optional crawler instructions",
         "quote": (
-            "Your site has no robots.txt, so you have no say in what search "
-            "engines are allowed to crawl."
+            "I didn't find a robots.txt file at the site root. This is optional; "
+            "crawling may still be controlled by page metadata and other signals."
         ),
     },
     "sitemap.xml": {
-        "label": "No sitemap.xml",
-        "why": "a map of your pages for search engines",
+        "label": "No sitemap.xml at site root",
+        "why": "optional page discovery file",
         "quote": (
-            "There's no sitemap on your site, which is the file search engines "
-            "use to find pages like your service areas."
-        ),
-    },
-    "ads.txt": {
-        "label": "No ads.txt",
-        "why": "ad compliance and call tracking",
-        "quote": (
-            "There's no ads.txt on your site. If you ever run Google call ads or "
-            "lead-gen campaigns, Google requires you to declare yourself there "
-            "and will suspend the account for it."
+            "I didn't find a sitemap.xml file at the site root; search engines "
+            "may still discover pages through links and other signals."
         ),
     },
     ".well-known/security.txt": {
-        "label": "No security.txt",
-        "why": "a published way to report vulnerabilities",
+        "label": "No security.txt contact file",
+        "why": "optional published vulnerability-reporting contact",
         "quote": (
-            "Your site publishes no security.txt, so there's no published way "
-            "for someone to tell you about a security problem they find."
-        ),
-    },
-    "llms.txt": {
-        "label": "No llms.txt",
-        "why": "guidance for AI assistants",
-        "quote": (
-            "Your site has no llms.txt, which is the file that tells AI "
-            "assistants what you actually do and which pages to quote when "
-            "someone asks them for a recommendation. Almost nobody has one yet."
+            "I didn't find a security.txt file at the standard location. It is "
+            "optional and mainly useful when a business maintains a security contact."
         ),
     },
 }
@@ -98,32 +53,32 @@ META_CHECKS: dict[str, dict] = {
         "pattern": re.compile(r'rel\s*=\s*["\']canonical', re.I),
         "label": "No canonical URL",
         "quote": (
-            "Your pages don't declare a canonical URL, so search engines can "
-            "index the same page under several addresses."
+            "I didn't find a canonical link tag in the fetched HTML; this may be fine "
+            "for pages with one intended URL."
         ),
     },
     "og_image": {
         "pattern": re.compile(r'property\s*=\s*["\']og:image', re.I),
         "label": "No social preview image",
         "quote": (
-            "Your site has no social preview image, so when you share a link "
-            "to it on Facebook or in a text it goes up without a picture."
+            "I didn't find an Open Graph image tag in the fetched HTML; social "
+            "platforms may choose a fallback image."
         ),
     },
     "og_complete": {
         "pattern": re.compile(r'property\s*=\s*["\']og:(title|description)', re.I),
         "label": "Incomplete social tags",
         "quote": (
-            "Your social sharing tags are incomplete, so your links preview "
-            "without a title or description."
+            "I didn't find standard Open Graph title/description tags in the fetched "
+            "HTML; platforms may use the page title or other fallback metadata."
         ),
     },
     "json_ld": {
         "pattern": re.compile(r'application/ld\+json', re.I),
         "label": "No structured data",
         "quote": (
-            "Your site has no structured data, so Google can't show your hours, "
-            "service area or rating in search results."
+            "I didn't find JSON-LD structured data in the fetched HTML; search engines "
+            "may still use visible content and other sources for business details."
         ),
     },
 }
