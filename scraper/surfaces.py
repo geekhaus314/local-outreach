@@ -65,12 +65,20 @@ META_CHECKS: dict[str, dict] = {
             "platforms may choose a fallback image."
         ),
     },
-    "og_complete": {
-        "pattern": re.compile(r'property\s*=\s*["\']og:(title|description)', re.I),
-        "label": "Incomplete social tags",
+    "og_title": {
+        "pattern": re.compile(r'property\s*=\s*["\']og:title', re.I),
+        "label": "No Open Graph title tag",
         "quote": (
-            "I didn't find standard Open Graph title/description tags in the fetched "
-            "HTML; platforms may use the page title or other fallback metadata."
+            "I didn't find an Open Graph title tag in the fetched HTML; platforms "
+            "may use the page title or another fallback."
+        ),
+    },
+    "og_description": {
+        "pattern": re.compile(r'property\s*=\s*["\']og:description', re.I),
+        "label": "No Open Graph description tag",
+        "quote": (
+            "I didn't find an Open Graph description tag in the fetched HTML; "
+            "platforms may use other page text as a fallback."
         ),
     },
     "json_ld": {
@@ -139,7 +147,7 @@ def check_text_files(url: str, timeout: int | None = None) -> dict[str, Surface]
     come back with neither ``present`` nor ``absent`` set, and the caller stays
     quiet about them.
 
-    Fetched in parallel: five sequential requests per site turned a ten-second
+    Fetched in parallel: three sequential requests per site turned a ten-second
     audit into a minute, and one slow host stalled every site behind it.
     """
     paths = list(TEXT_SURFACES)
