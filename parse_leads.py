@@ -511,6 +511,11 @@ def check_step(lead: Lead) -> str:
             f"If there is genuinely no site of their own, send. If there is one, "
             f"the pitch is wrong and this lead is a different conversation."
         )
+    if not a:
+        return (
+            f"Open {lead.website} in a normal browser and complete a fresh audit "
+            "before drafting any website-specific claim."
+        )
     return f"Re-open {lead.website} and confirm the finding above still holds."
 
 
@@ -660,6 +665,15 @@ def message(lead: Lead, channel: str) -> str:
             f"If that's a real problem for you, I'll put a rough version together "
             f"first so you can see it before committing to anything."
         )
+
+    elif lead.website:
+        # A URL is on file, but no completed audit supports a claim about it.
+        lines.append(
+            f"Hi -- {SENDER} here, I build websites out of {SENDER_CITY}. I have "
+            f"{lead.website} on file for {lead.name}, but I haven't verified its "
+            "current state and don't want to make assumptions."
+        )
+        lines.append("Is that the right website address to use?")
 
     else:
         # The source record omitted a URL. Ask for confirmation instead of
