@@ -227,8 +227,10 @@ class AuditResult:
         return out
 
     def summary_line(self) -> str:
+        if self.blocked:
+            return f"AUDIT INCONCLUSIVE (automated request blocked, HTTP {self.status or 'unknown'})"
         if not self.reachable:
-            return f"UNREACHABLE ({self.error or 'no response'})"
+            return f"AUDIT INCONCLUSIVE ({self.error or 'no response'})"
         bits = []
         if self.is_parked:
             bits.append("parked placeholder")
@@ -310,15 +312,21 @@ def audit_url(url: str, business_name: str = "") -> AuditResult:
     res.error = page.error
 
     if page.error and page.status is None:
+        # A failed automated request cannot distinguish a dead domain from a
+        # timeout, transient network problem, or client-side refusal. Do not
+        # turn a fetch exception into a claim that the business site is down.
         res.reachable = False
-        res.health = 0
-        res.needs_rehab = True
-        kind = "domain does not resolve" if isinstance(page.error, str) and "DNS" in page.error else "site is down"
+        res.health = 50  # unknown, not bad
+        res.needs_rehab = False
+        res.evidence["audit_inconclusive"] = True
         res.findings.append(
-            Finding("DEAD_SITE", "Website is down / dead", 95,
-                    f"Could not reach {res.domain}: {page.error}",
-                    f"Your website is listed but it doesn't load -- "
-                    f"{res.domain} isn't responding at all right now.")
+            Finding(
+                "AUDIT_INCONCLUSIVE",
+                "Automated audit could not verify site availability",
+                0,
+                f"Automated request to {res.domain} failed: {page.error}",
+                "",
+            )
         )
         return res
 
