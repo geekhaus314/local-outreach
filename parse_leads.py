@@ -49,7 +49,7 @@ ROOT = Path(__file__).resolve().parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scraper.audit import AuditResult, audit_url  # noqa: E402
+from scraper.audit import AuditResult, QUALITY_SCORE_CODES, audit_url  # noqa: E402
 from scraper.persona import Persona  # noqa: E402
 
 CSV_PATH = ROOT / "leads.csv"
@@ -299,8 +299,13 @@ class Lead:
         if a and (a.blocked or not a.reachable):
             return ""
         if a and a.findings:
-            top = max(a.findings, key=lambda f: f.penalty)
-            return top.detail
+            quality_findings = [
+                finding for finding in a.findings
+                if finding.code in QUALITY_SCORE_CODES
+            ]
+            if quality_findings:
+                top = max(quality_findings, key=lambda finding: finding.penalty)
+                return top.detail
         return ""
 
     @property
@@ -324,7 +329,13 @@ class Lead:
             return self.fact
         if a.serves_other_business or a.redirected_domain or a.is_parked or a.blocked or not a.reachable:
             return self.fact
-        top = max(a.findings, key=lambda f: f.penalty)
+        quality_findings = [
+            finding for finding in a.findings
+            if finding.code in QUALITY_SCORE_CODES
+        ]
+        if not quality_findings:
+            return self.fact
+        top = max(quality_findings, key=lambda finding: finding.penalty)
         quote = (top.quote or "").strip()
         return friendly(quote) if quote else self.fact
 
@@ -529,8 +540,9 @@ def message(lead: Lead, channel: str) -> str:
         if gap:
             lines.append(gap)
         lines.append(
-            f"I build and rebuild sites like this for {trade} -- the work I do is "
-            f"mostly the part your current site isn't doing yet. {price}"
+            f"I build and improve websites for {trade}, focusing on clear service "
+            f"information, a good mobile experience, and easy ways for customers "
+            f"to get in touch. {price}"
         )
         lines.append(
             "Worth 10 minutes to point out two or three specific things I'd change?"
@@ -629,8 +641,12 @@ def message(lead: Lead, channel: str) -> str:
         )
         lines.append("Worth me mocking one up before you spend anything?")
 
-    elif a and a.findings:
-        top = max(a.findings, key=lambda f: f.penalty)
+    elif a and any(f.code in QUALITY_SCORE_CODES for f in a.findings):
+        quality_findings = [
+            finding for finding in a.findings
+            if finding.code in QUALITY_SCORE_CODES
+        ]
+        top = max(quality_findings, key=lambda finding: finding.penalty)
         lines.append(
             f"Hi -- {SENDER} here, I build websites out of {SENDER_CITY}. I opened "
             f"{a.domain} and {friendly(top.quote)}."
@@ -646,19 +662,15 @@ def message(lead: Lead, channel: str) -> str:
         )
 
     else:
-        # No site on the record. Cannot say "you have no website" yet -- see
-        # check_step -- so the message leads with what a site would do for them.
+        # The source record omitted a URL. Ask for confirmation instead of
+        # claiming that the business has no website.
         lines.append(
-            f"Hi -- {SENDER} here, I build websites out of {SENDER_CITY}. I searched "
-            f"for {lead.name} and couldn't turn up a website of your own, so anyone "
-            f"looking you up online gets a map pin and a phone number, nothing else."
+            f"Hi -- {SENDER} here, I build websites out of {SENDER_CITY}. The "
+            f"business listing I was reviewing didn't include a website address, "
+            "and I don't want to assume you don't have one."
         )
         lines.append(
-            f"I build fast one-page sites for {trade} with a form that sends the "
-            f"enquiry to you by text straight away. {price}"
-        )
-        lines.append(
-            f"Want me to mock one up first so you can see it before you decide?"
+            f"Is there a website you'd like customers to use for {lead.name}?"
         )
 
     body = "\n\n".join(lines)
@@ -701,38 +713,27 @@ def expansion_angle(lead: Lead) -> str:
         return ""
     ev = a.evidence
     if not ev.get("has_viewport"):
-        return "It doesn't render properly on a phone, which is where most of your customers start."
-    if ev.get("has_analytics") is False:
         return (
-            "There's no analytics on it, so there's no way to know which pages "
-            "are working and which aren't."
-        )
-    if ev.get("has_contact_form") is False and ev.get("has_phone"):
-        return (
-            "Every path on it ends in a phone call. There's no form, so anyone who "
-            "wants to get a quote after hours has nothing to fill in."
+            "I didn't find a standard mobile viewport declaration in the page "
+            "source I checked. I'd verify the actual phone layout before calling "
+            "that a problem."
         )
     load = a.load_ms
     if load and load > 2500:
         return (
-            f"It took {load / 1000:.1f} seconds to load for me. On a phone over "
-            f"mobile data, that's a lot of people leaving before it finishes."
+            f"The server took {load / 1000:.1f} seconds to send its first response "
+            "when I checked. That's a response-time sample, not a full page-load "
+            "measurement."
         )
     if not ev.get("og_title"):
         return (
-            "Links to it don't render a proper preview in Facebook or iMessage, "
-            "so your own posts about jobs look like bare links."
+            "I didn't find a standard Open Graph title tag in the page source; "
+            "social platforms may still fall back to the page title."
         )
     if ev.get("meta_og_image") is False:
-        # Title and description are there, only the picture is not, so a
-        # preview card does render -- just with no image in it. Calling that
-        # a bare link would be the same mistake the og_title branch made
-        # before its key was being read correctly: a claim the owner can
-        # disprove by sharing their own link.
         return (
-            "Your links carry a title and a description but no picture, so a "
-            "link to your site goes up on Facebook or in a text with no image "
-            "attached."
+            "I didn't find an Open Graph preview-image tag in the page source; "
+            "social platforms may still choose a fallback image."
         )
     return ""
 
