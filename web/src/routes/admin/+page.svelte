@@ -134,7 +134,7 @@
       HAS_DECENT_SITE: 'Healthy site',
       REQUIRES_HUMAN_REVIEW: 'Needs verification'
     };
-    return labels[value] ?? value.replaceAll('_', ' ').toLowerCase();
+    return labels[value] ?? value.replace(/_/g, ' ').toLowerCase();
   }
 
   function tabLabel(tab: string): string {
