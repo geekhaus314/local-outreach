@@ -251,23 +251,8 @@ def build_pitch_facts(raw: RawLead, audit: AuditResult | None, cls: str) -> list
     elif cls == MARKETPLACE:
         host = (re.sub(r"^https?://", "", raw.website).split("/")[0]).lower()
         facts.append(f"Their 'website' is a {host} listing, not a site they own.")
-    elif cls == DEAD_SITE:
-        if audit and audit.serves_other_business:
-            facts.append(
-                f"{audit.domain} loads a page for a different business, titled "
-                f"\"{audit.serves_other_business}\"."
-            )
-        elif audit and audit.redirected_domain:
-            facts.append(
-                f"{audit.domain} redirects to {audit.redirected_domain}, which is "
-                "not their business."
-            )
-        elif audit and audit.is_parked:
-            facts.append(f"{audit.domain} is a parked placeholder page.")
-        elif audit and audit.status is None:
-            facts.append(f"{audit.domain} does not load at all.")
-        elif audit and audit.status:
-            facts.append(f"{audit.domain} returns HTTP {audit.status}.")
+    elif cls == DEAD_SITE and audit is not None:
+        facts.extend(audit.quotes(2))
     elif cls == NEEDS_REHAB and audit is not None:
         facts.extend(audit.quotes(3))
 
