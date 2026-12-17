@@ -158,11 +158,14 @@ def test_dead_when_parked():
 # --------------------------------------------------------------------------- #
 # Scoring
 # --------------------------------------------------------------------------- #
-def test_no_presence_outranks_healthy_site_on_need():
+def test_unverified_missing_website_does_not_outrank_an_audited_site():
     from scraper.audit import AuditResult
     a = AuditResult(url="https://x.com", reachable=True, health=95, needs_rehab=False)
-    assert score_lead(lead(website=""), None).need_score > \
-        score_lead(lead(website="https://x.com"), a).need_score
+    missing = score_lead(lead(website=""), None)
+    healthy = score_lead(lead(website="https://x.com"), a)
+    assert missing.classification == REVIEW_REQUIRED
+    assert missing.opportunity == 0
+    assert healthy.classification == HAS_SITE
 
 
 def test_strong_reputation_is_separate_from_verified_website_need():
