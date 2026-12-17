@@ -128,7 +128,7 @@ def test_blocked_site_requires_human_review_not_a_defect_claim():
     scored = score_lead(lead(website="https://example.com"), audit)
     assert scored.classification == REVIEW_REQUIRED
     assert scored.opportunity == 0
-    assert scored.site_health == 50
+    assert scored.site_health is None
     assert not any("no mobile" in fact.lower() or "no meta" in fact.lower()
                    for fact in scored.pitch_facts)
 
@@ -604,11 +604,12 @@ def test_local_number_is_unaffected_by_no_check():
 # --------------------------------------------------------------------------- #
 # No-network invariants
 # --------------------------------------------------------------------------- #
-def test_audit_of_empty_url_reports_no_site():
+def test_audit_of_empty_url_is_inconclusive_not_a_site_defect():
     r = audit_url("")
-    assert r.needs_rehab
-    assert r.site_health if False else True
-    assert any(f.code == "NO_SITE" for f in r.findings)
+    assert not r.needs_rehab
+    assert r.health == 50
+    assert any(f.code == "AUDIT_INCONCLUSIVE" for f in r.findings)
+    assert "AUDIT INCONCLUSIVE" in r.summary_line()
 
 
 def test_audit_never_raises_on_garbage():
@@ -787,6 +788,30 @@ def test_missing_mobile_viewport_remains_a_material_site_defect(monkeypatch):
     result = audit_url("https://acmeplumbing.com/", "Acme Plumbing")
     assert result.evidence["quality_penalty"] >= 50
     assert result.needs_rehab is True
+
+
+def test_failed_automated_fetch_is_inconclusive_and_cannot_be_sent(monkeypatch):
+    from scraper import audit as audit_mod
+
+    class FailedPage:
+        html = ""
+        status = None
+        final_url = "https://acmeplumbing.com/"
+        elapsed_ms = 5000
+        error = "request timed out"
+
+    monkeypatch.setattr(audit_mod, "fetch_page", lambda url: FailedPage())
+    result = audit_url("https://acmeplumbing.com/", "Acme Plumbing")
+    assert result.reachable is False
+    assert result.needs_rehab is False
+    assert result.health == 50
+    assert [finding.code for finding in result.findings] == ["AUDIT_INCONCLUSIVE"]
+    assert "AUDIT INCONCLUSIVE" in result.summary_line()
+
+    queued = Lead(_row(), result, True)
+    queued.classify()
+    assert queued.state == "verify"
+    assert queued.fact == ""
 
 
 def test_block_page_yields_no_defect_claims(monkeypatch):
