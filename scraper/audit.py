@@ -60,6 +60,22 @@ ATTR_RE = re.compile(
 # business has no contact form, no meta description and no analytics -- four
 # false claims in a pitch the prospect can disprove in five seconds.
 BLOCKED_STATUSES = frozenset({401, 403, 406, 418, 429, 451, 503})
+# Only measured, material defects contribute to the website-health score.
+# Absence of analytics, review widgets, scheduling, or a modern framework may
+# be an improvement opportunity, but it does not prove that a site is broken.
+QUALITY_SCORE_CODES = frozenset({
+    "NO_TITLE", "NO_META_DESC", "NO_MOBILE", "WP_EOL", "SLOW",
+    "NO_CONTACT", "SERVER_ERROR", "HTTP_404", "SSL_BROKEN",
+    "DOMAIN_REDIRECT", "PARKED", "SITE_IS_OTHER_BUSINESS",
+    "THIN_CONTENT", "PLACEHOLDER", "MIXED_CONTENT", "INSECURE_FORM",
+})
+CRITICAL_DEFECT_CODES = frozenset({
+    "NO_CONTACT", "SERVER_ERROR", "HTTP_404", "SSL_BROKEN",
+    "INSECURE_FORM", "DOMAIN_REDIRECT", "PARKED",
+    "SITE_IS_OTHER_BUSINESS", "PLACEHOLDER", "WP_EOL",
+})
+REHAB_SCORE_THRESHOLD = 50
+
 
 # Suffixed to catch sites whose *title* is a different company's name, e.g. a
 # plumber's domain that has been parked on someone else's blog.
@@ -732,10 +748,26 @@ def audit_url(url: str, business_name: str = "") -> AuditResult:
     res.evidence["size_bytes"] = len(html)
 
     # ---- score ---------------------------------------------------------- #
-    total_penalty = sum(f.penalty for f in res.findings)
-    # flagged in the per-lead report.
-    res.needs_rehab = total_penalty >= 30 or res.is_parked
-    res.health = max(0, 100 - total_penalty)
+    # Keep opportunity signals visible in the findings list, but do not let
+    # them drag down the website-health score. A lack of analytics, reviews,
+    # online booking, a modern framework, or a recent copyright year is not
+    # proof that a working business site is defective.
+    quality_penalty = sum(
+        finding.penalty for finding in res.findings
+        if finding.code in QUALITY_SCORE_CODES
+    )
+    critical_defect = any(
+        finding.code in CRITICAL_DEFECT_CODES for finding in res.findings
+    )
+    res.evidence["quality_penalty"] = quality_penalty
+    res.evidence["opportunity_penalty"] = sum(
+        finding.penalty for finding in res.findings
+        if finding.code not in QUALITY_SCORE_CODES
+    )
+    res.needs_rehab = (
+        quality_penalty >= REHAB_SCORE_THRESHOLD or critical_defect or res.is_parked
+    )
+    res.health = max(0, 100 - quality_penalty)
 
     # ---- what a working site is still leaving on the table ---------------- #
     # Runs last, and only for sites that are actually alive. Every finding here
