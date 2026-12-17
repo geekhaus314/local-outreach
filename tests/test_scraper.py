@@ -488,7 +488,7 @@ def test_email_copy_opts_out_and_does_not_use_the_sms_line():
 def test_render_prefers_email_when_the_lead_has_one():
     from parse_leads import render_lead
     lead = _lead(Classification="NEEDS_REHAB", audit="contact",
-                 Email="info@x.com", Phone="314-555-0100")
+                 Email="info@x.com", Phone="314-862-4400")
     lead.classify()
     out = render_lead(1, lead)
     assert "**Email** -- copy this" in out
