@@ -837,6 +837,105 @@ def test_inconclusive_fetch_draft_makes_no_website_defect_claim(monkeypatch):
     assert "there were a few problems" not in draft
 
 
+def test_optional_findings_are_not_returned_as_verified_pitch_quotes():
+    from scraper.audit import Finding
+
+    audit = AuditResult(
+        url="https://acmeplumbing.com/",
+        reachable=True,
+        needs_rehab=False,
+        findings=[
+            Finding("NO_ANALYTICS", "No analytics", 12, "No analytics marker found",
+                    "There is no analytics on your site."),
+            Finding("NO_BOOKING", "No booking", 25, "No booking widget found",
+                    "Your site has no online booking."),
+            Finding("LEGACY_STACK", "Legacy stack", 35, "Older stack marker found",
+                    "Your technology is outdated."),
+        ],
+    )
+    assert audit.quotes(3) == []
+    assert "no major issues" in audit.summary_line().lower()
+
+
+def test_outreach_message_uses_only_material_quality_findings():
+    from scraper.audit import Finding
+    from parse_leads import message
+
+    audit = AuditResult(
+        url="https://acmeplumbing.com/",
+        domain="acmeplumbing.com",
+        reachable=True,
+        health=30,
+        needs_rehab=True,
+        findings=[
+            Finding("NO_BOOKING", "No booking", 50, "No booking widget found",
+                    "Your site has no online booking."),
+            Finding("NO_MOBILE", "No mobile viewport", 30, "No mobile viewport",
+                    "Your site has no standard mobile viewport."),
+            Finding("THIN_CONTENT", "Thin content", 30, "Very little visible content",
+                    "Your homepage has very little visible text."),
+        ],
+    )
+    queued = Lead(_row(), audit, True)
+    queued.classify()
+    draft = message(queued, "text").lower()
+    assert "no standard mobile viewport" in draft
+    assert "no online booking" not in draft
+
+
+def test_no_analytics_alone_does_not_create_an_expansion_claim():
+    from parse_leads import expansion_angle
+
+    audit = AuditResult(
+        url="https://acmeplumbing.com/",
+        reachable=True,
+        needs_rehab=False,
+        evidence={
+            "has_viewport": True,
+            "has_analytics": False,
+            "has_contact_form": True,
+            "has_phone": True,
+            "og_title": "Acme Plumbing",
+            "meta_og_image": True,
+        },
+    )
+    assert expansion_angle(Lead(_row(), audit, True)) == ""
+
+
+def test_expansion_copy_labels_server_response_time_accurately():
+    from parse_leads import expansion_angle
+
+    audit = AuditResult(
+        url="https://acmeplumbing.com/",
+        reachable=True,
+        needs_rehab=False,
+        load_ms=3200,
+        evidence={
+            "has_viewport": True,
+            "has_analytics": False,
+            "has_contact_form": True,
+            "has_phone": True,
+            "og_title": "Acme Plumbing",
+            "meta_og_image": True,
+        },
+    )
+    angle = expansion_angle(Lead(_row(), audit, True)).lower()
+    assert "server took 3.2 seconds to send its first response" in angle
+    assert "full page-load measurement" in angle
+
+
+def test_missing_website_record_gets_neutral_verification_copy():
+    from parse_leads import message
+
+    row = _row()
+    row["Website"] = ""
+    queued = Lead(row, None, True)
+    queued.classify()
+    draft = message(queued, "text").lower()
+    assert "didn't include a website address" in draft
+    assert "couldn't turn up a website of your own" not in draft
+
+
 def test_block_page_yields_no_defect_claims(monkeypatch):
     """A WAF stub used to be audited as the business's homepage.
 
