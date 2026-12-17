@@ -1007,6 +1007,24 @@ def test_stale_audit_cannot_generate_a_sendable_defect_claim():
     assert "no obvious way to reach you" not in opener
 
 
+def test_hold_and_drop_leads_do_not_render_outreach_drafts():
+    from parse_leads import render_lead
+
+    held = _lead(Phone="", Email="")
+    held.classify()
+    assert held.state == "hold"
+    held_report = render_lead(1, held)
+    assert "No outreach draft" in held_report
+    assert "copy this" not in held_report
+
+    dropped = _lead(Phone="314-555-0199", Email="")
+    dropped.classify()
+    assert dropped.state == "drop"
+    dropped_report = render_lead(2, dropped)
+    assert "No outreach draft" in dropped_report
+    assert "copy this" not in dropped_report
+
+
 def test_block_page_yields_no_defect_claims(monkeypatch):
     """A WAF stub used to be audited as the business's homepage.
 
