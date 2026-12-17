@@ -144,7 +144,9 @@ def classify(raw: RawLead, audit: AuditResult | None) -> str:
     site = (raw.website or "").strip()
 
     if not site:
-        return NO_PRESENCE
+        # A blank provider field means "not listed", not "does not exist".
+        # Only a direct, explicit verification may promote it to NO_PRESENCE.
+        return NO_PRESENCE if raw.raw.get("website_absence_verified") is True else REVIEW_REQUIRED
 
     host = (re.sub(r"^https?://", "", site).split("/")[0]).lower()
 
@@ -246,8 +248,8 @@ def build_pitch_facts(raw: RawLead, audit: AuditResult | None, cls: str) -> list
     """Only verifiable statements. Nothing here may be embellished in a pitch."""
     facts: list[str] = []
 
-    if cls == NO_PRESENCE:
-        source = raw.source or "the source record"
+    if cls == NO_PRESENCE or (cls == REVIEW_REQUIRED and not raw.website):
+        source = raw.source or "the source"
         facts.append(
             f"No website URL was included in the {source} record; verify directly before outreach."
         )
