@@ -223,38 +223,34 @@ class AuditResult:
         return sorted(self.findings, key=lambda f: -f.penalty)[:n]
 
     def quotes(self, n: int = 3) -> list[str]:
-        out = [f.quote for f in self.top_findings(n) if f.quote]
-        return out
+        # Only evidence-backed material defects belong in prospect-facing copy.
+        findings = [
+            finding for finding in self.findings
+            if finding.code in QUALITY_SCORE_CODES
+        ]
+        findings.sort(key=lambda finding: -finding.penalty)
+        return [finding.quote for finding in findings[:n] if finding.quote]
 
     def summary_line(self) -> str:
         if self.blocked:
             return f"AUDIT INCONCLUSIVE (automated request blocked, HTTP {self.status or 'unknown'})"
         if not self.reachable:
             return f"AUDIT INCONCLUSIVE ({self.error or 'no response'})"
-        bits = []
-        if self.is_parked:
-            bits.append("parked placeholder")
-        if self.redirected_domain:
-            bits.append(f"redirects to {self.redirected_domain}")
-        if self.evidence.get("no_viewport"):
-            bits.append("no mobile layout")
-        if self.evidence.get("no_contact_form") and self.evidence.get("has_phone"):
-            bits.append("phone-only, no booking form")
-        if self.evidence.get("stale_copyright_years"):
-            bits.append(f"copyright {self.evidence['stale_copyright_years']}")
-        if self.evidence.get("legacy_stack"):
-            bits.append("legacy stack")
+        if not self.needs_rehab:
+            return "LIVE, no major issues detected"
+        findings = [
+            finding for finding in self.findings
+            if finding.code in QUALITY_SCORE_CODES
+        ]
+        findings.sort(key=lambda finding: -finding.penalty)
+        bits = [finding.label.lower() for finding in findings[:3]]
+        if self.is_parked and not any(f.code == "PARKED" for f in findings):
+            bits.insert(0, "parked placeholder")
+        if self.redirected_domain and not any(f.code == "DOMAIN_REDIRECT" for f in findings):
+            bits.insert(0, f"redirects to {self.redirected_domain}")
         if not bits:
-            # Penalty-based findings that the bit-list above does not describe
-            # (thin content, no meta description, no analytics, slow load...).
-            # Falling back to these keeps the summary consistent with the
-            # NEEDS_REHAB classification instead of claiming all is well.
-            top = self.top_findings(3)
-            if self.needs_rehab and top:
-                bits = [f.label.lower() for f in top]
-            else:
-                bits.append("live, no major issues detected")
-        return ", ".join(bits)
+            return "VERIFIED SITE ISSUE (see audit evidence)"
+        return f"LIVE, verified issues: {', '.join(bits)}"
 
 
 def is_social_or_marketplace(url: str) -> bool:
