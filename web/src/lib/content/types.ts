@@ -51,7 +51,8 @@ export type ProspectClassification =
   | 'DEAD_SITE'
   | 'NEEDS_REHAB'
   | 'MARKETPLACE_ONLY'
-  | 'HAS_DECENT_SITE';
+  | 'HAS_DECENT_SITE'
+  | 'REQUIRES_HUMAN_REVIEW';
 
 export interface LocalOutreachProspect {
   name: string;
