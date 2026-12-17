@@ -1178,6 +1178,22 @@ def test_persona_evidence_contains_no_invented_numbers():
     assert "4.9" not in blob
 
 
+def test_persona_treats_unverified_website_status_as_thin_evidence():
+    from scraper.persona import read_persona
+
+    persona = read_persona(
+        _scored(
+            classification="REQUIRES_HUMAN_REVIEW",
+            website="",
+            site_health=None,
+        ),
+        None,
+    )
+    assert persona.confidence == "thin"
+    assert any("website status is unverified" in item for item in persona.evidence)
+    assert persona.archetype == "Not enough data to read"
+
+
 def test_persona_flags_a_thin_read_when_there_is_no_voice():
     """Free OpenStreetMap record, no site text -- say so rather than guess."""
     from scraper.persona import read_persona
