@@ -22,6 +22,7 @@ NO_PRESENCE = "NO_PRESENCE"
 SOCIAL_ONLY = "SOCIAL_ONLY"
 DEAD_SITE = "DEAD_SITE"
 NEEDS_REHAB = "NEEDS_REHAB"
+REVIEW_REQUIRED = "REQUIRES_HUMAN_REVIEW"
 MARKETPLACE = "MARKETPLACE_ONLY"
 HAS_SITE = "HAS_DECENT_SITE"
 
@@ -56,7 +57,10 @@ def lead_sort_key(classification: str, industry: str, opportunity: float):
     """Crappy site first within dire industries; no-site leads after those."""
     urgency = INDUSTRY_ONLINE_URGENCY.get(industry, 6)
     has_site_buckets = {DEAD_SITE, SOCIAL_ONLY, MARKETPLACE, NEEDS_REHAB}
-    bucket_rank = 0 if classification in has_site_buckets else (1 if classification == NO_PRESENCE else 2)
+    if classification == REVIEW_REQUIRED:
+        bucket_rank = 3
+    else:
+        bucket_rank = 0 if classification in has_site_buckets else (1 if classification == NO_PRESENCE else 2)
     return (urgency, bucket_rank, -opportunity)
 
 
@@ -152,11 +156,14 @@ def classify(raw: RawLead, audit: AuditResult | None) -> str:
             return SOCIAL_ONLY
         return MARKETPLACE
 
-    if audit is None:
-        return NEEDS_REHAB
+    # An absent audit is not evidence of a broken website. Likewise, a WAF,
+    # timeout, DNS/client failure, or other inconclusive fetch must be reviewed
+    # rather than converted into a defect claim.
+    if audit is None or audit.blocked or (not audit.reachable and audit.status is None):
+        return REVIEW_REQUIRED
 
     if not audit.reachable:
-        return DEAD_SITE
+        return REVIEW_REQUIRED
     if audit.is_parked:
         return DEAD_SITE
     # Their domain does not even point at their business any more. For outreach
@@ -184,6 +191,7 @@ def need_score(raw: RawLead, audit: AuditResult | None, cls: str) -> int:
         DEAD_SITE: 95,
         NEEDS_REHAB: 60,
         HAS_SITE: 10,
+        REVIEW_REQUIRED: 0,
     }.get(cls, 50)
 
     if audit is not None and cls in (NEEDS_REHAB, DEAD_SITE):
@@ -239,10 +247,10 @@ def build_pitch_facts(raw: RawLead, audit: AuditResult | None, cls: str) -> list
     facts: list[str] = []
 
     if cls == NO_PRESENCE:
-        if raw.source == "overpass":
-            facts.append("No website listed in OpenStreetMap (weak signal -- verify first).")
-        else:
-            facts.append("No website is attached to their Google listing.")
+        source = raw.source or "the source record"
+        facts.append(
+            f"No website URL was included in the {source} record; verify directly before outreach."
+        )
     elif cls == SOCIAL_ONLY:
         host = (re.sub(r"^https?://", "", raw.website).split("/")[0]).lower()
         facts.append(f"Their only web presence is a {host} page.")
@@ -282,7 +290,9 @@ def score_lead(
     cls = classify(raw, audit)
     need = need_score(raw, audit, cls)
     value = value_score(raw, cls)
-    opp = opportunity_score(need, value)
+    # A commercial-fit score is not a verified website opportunity. Keep the
+    # value score visible, but do not rank an unaudited site as a prospect.
+    opp = 0 if cls == REVIEW_REQUIRED else opportunity_score(need, value)
 
     site = normalize_url(raw.website)
     summary = audit.summary_line() if audit else "not audited"
@@ -301,6 +311,7 @@ def score_lead(
             DEAD_SITE: "Dead",
             NEEDS_REHAB: "Minimal",
             HAS_SITE: "Active",
+            REVIEW_REQUIRED: "Unverified",
         }.get(cls, "Unknown"),
         decision_maker=DECISION_MAKER_BY_INDUSTRY.get(raw.industry, "Owner/Operator"),
         classification=cls,
