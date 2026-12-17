@@ -1264,9 +1264,8 @@ OG_LESS_PAGE = (
     "</head><body>"
     + "<p>We fix leaks, replace water heaters and clear slow drains.</p>" * 300
     + '<a href="tel:3145550100">314-555-0100</a>'
-    # expansion_angle clears viewport, analytics and contact-form checks before
-    # it ever reaches the social-preview ones, so the fixture has to have all
-    # three or the test asserts on the wrong angle.
+    # The fixture includes the mobile viewport and a fast response so this
+    # test isolates the missing social-preview metadata.
     '<form action="/quote" method="post">'
     '<input name="phone" placeholder="Your number">'
     "<button>Request a quote</button></form>"
@@ -1317,7 +1316,7 @@ def test_answer_script_does_not_read_the_bullet_back_aloud():
 # --------------------------------------------------------------------------- #
 # The social-preview angle
 # --------------------------------------------------------------------------- #
-# No og:* tags at all, so the preview really is a bare link.
+# No og:* tags; social platforms may still use page metadata as a fallback.
 NO_OG_PAGE = (
     "<html><head><title>Acme Plumbing</title>"
     '<meta name="description" content="Acme Plumbing is a local plumber '
@@ -1337,10 +1336,8 @@ NO_OG_PAGE = (
 def test_og_title_is_read_from_the_property_attribute(monkeypatch):
     """Open Graph tags carry `property=`, not `name=`.
 
-    The extractor only read `name`, so `og_title` was never populated for
-    standard markup -- and expansion_angle gates its "your links are bare
-    links" claim on that key. The claim therefore fired on every site,
-    including ones where every OG tag except the image was present.
+    The extractor must read the actual property value before describing what
+    metadata was or was not present in the page source.
     """
     _mock_fetch(monkeypatch, OG_LESS_PAGE)
     r = audit_url("https://acmeplumbing.com/", "Acme Plumbing")
@@ -1350,11 +1347,8 @@ def test_og_title_is_read_from_the_property_attribute(monkeypatch):
 
 
 def test_missing_preview_image_is_not_reported_as_a_bare_link(monkeypatch):
-    """Title and description are present, so a preview card does render.
-
-    Only the image is missing. Calling that a bare link is a claim the owner
-    can disprove by sharing their own link -- the same failure as the
-    "not present in the page head" fragment.
+    """The OG title and description are present, but a missing image tag does
+    not prove a social platform will omit its fallback image.
     """
     from parse_leads import expansion_angle
     _mock_fetch(monkeypatch, OG_LESS_PAGE)
