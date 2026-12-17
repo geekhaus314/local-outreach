@@ -230,7 +230,9 @@ def _read(lead, audit) -> Persona:
     elif classification == "MARKETPLACE":
         ev.append("a directory listing rather than a site they own")
     elif classification == "NEEDS_REHAB":
-        ev.append("live site that measures as underpowered")
+        ev.append("live site with measured material defects")
+    elif classification == "REQUIRES_HUMAN_REVIEW":
+        ev.append("website status is unverified; do not infer a website need")
 
     # ---- how they talk about themselves ----------------------------------- #
     if URGENCY.search(voice):
@@ -249,7 +251,7 @@ def _read(lead, audit) -> Persona:
         ev.append("writes as a crew")
 
     confidence = "good"
-    if lead.low_confidence or not voice:
+    if lead.low_confidence or not voice or classification == "REQUIRES_HUMAN_REVIEW":
         confidence = "thin"
 
     # ---- the read --------------------------------------------------------- #
