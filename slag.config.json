@@ -27,5 +27,76 @@
       "build"
     ],
     "allowNoCommands": false
+  },
+  "taskPolicies": {
+    "default": "guided",
+    "overrides": {
+      "lead_discovery": {
+        "preset": "exploratory",
+        "ambiguityTolerance": "high",
+        "creativity": "high",
+        "evidenceRequirement": "supporting",
+        "verification": "standard",
+        "autonomy": "suggest",
+        "labelHypotheses": true
+      },
+      "website_audit": {
+        "preset": "precision",
+        "ambiguityTolerance": "low",
+        "creativity": "low",
+        "evidenceRequirement": "required",
+        "verification": "independent",
+        "autonomy": "prepare",
+        "labelHypotheses": true
+      },
+      "lead_qualification": {
+        "preset": "guided",
+        "evidenceRequirement": "required",
+        "verification": "standard",
+        "autonomy": "prepare"
+      },
+      "outreach_draft": {
+        "preset": "exploratory",
+        "ambiguityTolerance": "high",
+        "creativity": "high",
+        "evidenceRequirement": "required",
+        "verification": "independent",
+        "autonomy": "prepare",
+        "labelHypotheses": true
+      },
+      "outreach_send": {
+        "preset": "precision",
+        "ambiguityTolerance": "low",
+        "creativity": "low",
+        "evidenceRequirement": "required",
+        "verification": "independent",
+        "autonomy": "execute_approved",
+        "labelHypotheses": true
+      },
+      "preview_generation": {
+        "preset": "guided",
+        "ambiguityTolerance": "medium",
+        "creativity": "high",
+        "evidenceRequirement": "supporting",
+        "verification": "standard",
+        "autonomy": "prepare"
+      },
+      "production_change": {
+        "preset": "precision",
+        "ambiguityTolerance": "low",
+        "creativity": "low",
+        "evidenceRequirement": "required",
+        "verification": "independent",
+        "autonomy": "execute_approved"
+      },
+      "database_migration": {
+        "preset": "precision",
+        "ambiguityTolerance": "low",
+        "creativity": "low",
+        "evidenceRequirement": "multi_source",
+        "verification": "independent",
+        "autonomy": "execute_approved"
+      }
+    }
   }
 }
