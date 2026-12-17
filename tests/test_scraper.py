@@ -936,6 +936,17 @@ def test_missing_website_record_gets_neutral_verification_copy():
     assert "couldn't turn up a website of your own" not in draft
 
 
+def test_missing_audit_with_url_does_not_claim_the_business_has_no_site():
+    from parse_leads import message
+
+    queued = Lead(_row(), None, False)
+    queued.classify()
+    draft = message(queued, "text").lower()
+    assert "on file" in draft
+    assert "haven't verified its current state" in draft
+    assert "didn't include a website address" not in draft
+
+
 def test_block_page_yields_no_defect_claims(monkeypatch):
     """A WAF stub used to be audited as the business's homepage.
 
