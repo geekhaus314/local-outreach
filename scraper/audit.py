@@ -273,14 +273,20 @@ def audit_url(url: str, business_name: str = "") -> AuditResult:
     res = AuditResult(url=url, domain=registrable_domain(url))
 
     if not url:
+        # No URL was supplied to the auditor. That says nothing about whether
+        # the business owns a website; it is a missing input, not a site defect.
         res.error = "no url supplied"
-        res.health = 0
-        res.needs_rehab = True
+        res.health = 50
+        res.needs_rehab = False
+        res.evidence["audit_inconclusive"] = True
         res.findings.append(
-            Finding("NO_SITE", "No website at all", 100,
-                    "No website is listed on their Google Business Profile.",
-                    "You don't have a website of your own right now -- your Google "
-                    "listing is the only thing customers can see.")
+            Finding(
+                "AUDIT_INCONCLUSIVE",
+                "No website URL supplied",
+                0,
+                "No website URL was supplied to the auditor.",
+                "",
+            )
         )
         return res
 
