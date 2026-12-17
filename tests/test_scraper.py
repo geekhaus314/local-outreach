@@ -981,6 +981,32 @@ def test_verify_call_opener_does_not_call_a_timeout_a_dead_site(monkeypatch):
     assert "fixed-price sites" not in opener
 
 
+def test_stale_audit_cannot_generate_a_sendable_defect_claim():
+    from scraper.audit import Finding
+    from parse_leads import message, call_opener
+
+    audit = AuditResult(
+        url="https://acmeplumbing.com/",
+        domain="acmeplumbing.com",
+        reachable=True,
+        health=35,
+        needs_rehab=True,
+        findings=[
+            Finding("NO_CONTACT", "No contact path", 65, "No tel/mailto/form",
+                    "There's no obvious way to reach you from the site."),
+        ],
+    )
+    queued = Lead(_row(), audit, False)
+    queued.classify()
+    assert queued.state == "verify"
+    draft = message(queued, "text").lower()
+    opener = call_opener(queued).lower()
+    assert "haven't verified its current state" in draft
+    assert "no obvious way to reach you" not in draft
+    assert "haven't verified its current state" in opener
+    assert "no obvious way to reach you" not in opener
+
+
 def test_block_page_yields_no_defect_claims(monkeypatch):
     """A WAF stub used to be audited as the business's homepage.
 
