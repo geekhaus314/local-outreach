@@ -106,3 +106,8 @@ then run check/test/build.
 **What:** Set `RESEND_API_KEY` and `BOOKING_FROM_EMAIL` (`Web Rehab STL <hello@webrehabstl.com>`) as production secrets on the `stlouiswebmaster` Pages project. Verified the key against the Resend API: `webrehabstl.com` exists but is `failed`; the DKIM TXT, `send` MX, `send` SPF TXT, and `rsend` CNAME records are absent from DNS.
 **Why:** Jake supplied a fresh key, and these were the last app-side blockers for lead email. The Wrangler token lacks DNS write, so the records must be added from a token or dashboard with DNS access.
 **Watch:** No deploy happened (per the local-only instruction), so live code is unchanged. Email stays unsent until the four DNS records are published and the domain verifies. The key was pasted in chat — rotate it after setup and update the secret.
+
+## 2026-12-30 — Restore Jake's agency theme engine and emblem
+**What:** Replaced the PR #15 tan/orange Playfair/Jakarta agency look with a five-theme engine (Nocturne, Matrix, Cyan, Paper, Blueprint) upgraded from pwnhaus and site-rehab-stl. Added a pre-paint bootstrap, persistent theme dock, the PR #12 mended-signal emblem restyled per theme, Jake's approved headshot, and the HeroScene wireframe with cursor-drift, touch, reduced-motion, and lazy Three.js loading. Instant report, estimator, rate limiting, `.info` redirect, tenant previews, and admin are unchanged.
+**Why:** Jake rejected the merged redesign and asked for the previously discussed alternative vibe and theme engine. HeroScene and HeroThree never moved the mesh away from the cursor, so drift was added on top of his component.
+**Watch:** Do not merge until Jake approves. Master deploys to production.

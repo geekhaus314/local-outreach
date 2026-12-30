@@ -1,6 +1,12 @@
 import { dev } from '$app/environment';
 import type { Handle } from '@sveltejs/kit';
-import { DEFAULT_THEME, THEME_COOKIE, resolveTheme, themes } from '$lib/data/themes';
+import { THEME_COOKIE, resolveTheme, themes } from '$lib/data/themes';
+import {
+  AGENCY_THEME_COOKIE,
+  DEFAULT_AGENCY_THEME,
+  agencyThemes,
+  resolveAgencyTheme
+} from '$lib/data/agency-themes';
 import { agencyAliasRedirectUrl, isAgencyHost } from '$lib/data/agency';
 import { resolveTenant } from '$lib/server/prospects';
 import { SESSION_COOKIE, resolveSession } from '$lib/server/auth';
@@ -16,7 +22,13 @@ export const handle: Handle = async ({ event, resolve }) => {
   const tenant = await resolveTenant(event.url, event.platform);
   const cookieTheme = resolveTheme(event.cookies.get(THEME_COOKIE));
   const theme = tenant?.theme ?? cookieTheme;
-  const themeColor = themes[theme].tokens.chromeColor;
+  const agency = !tenant && isAgencyHost(event.url.hostname);
+  const agencyTheme = agency
+    ? resolveAgencyTheme(event.cookies.get(AGENCY_THEME_COOKIE), DEFAULT_AGENCY_THEME)
+    : '';
+  const themeColor = agency
+    ? agencyThemes[agencyTheme].page
+    : themes[theme].tokens.chromeColor;
 
   // DB-backed session auth. The portal is unusable without a bound D1 instance,
   // so keep a hard signal when the binding is missing instead of faking a user.
@@ -35,10 +47,12 @@ export const handle: Handle = async ({ event, resolve }) => {
   event.locals.theme = theme;
   event.locals.themeColor = themeColor;
 
-  const agency = !tenant && isAgencyHost(event.url.hostname);
   const response = await resolve(event, {
     transformPageChunk: ({ html }) => {
-      let next = html.replaceAll('%slag.theme%', theme).replaceAll('%slag.themeColor%', themeColor);
+      let next = html
+        .replaceAll('%slag.theme%', theme)
+        .replaceAll('%slag.themeColor%', themeColor)
+        .replaceAll('%slag.agencyTheme%', agencyTheme);
       if (agency) {
         next = next.replace(
           'href="%sveltekit.assets%/favicon.svg"',

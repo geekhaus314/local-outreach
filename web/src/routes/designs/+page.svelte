@@ -42,8 +42,8 @@
           design direction changes the look; the package changes the machinery.
         </p>
         <div class={styles.actions}>
-          <a class={styles.button} href="#quote">Request a quote</a>
-          <a class={styles.buttonGhost} href="/#checkup">Start with the free checkup</a>
+          <a class={styles.button} data-button="primary" href="#quote">Request a quote</a>
+          <a class={styles.buttonGhost} data-button="ghost" href="/#checkup">Start with the free checkup</a>
         </div>
       </div>
     </div>

@@ -138,9 +138,10 @@
 
           <h2>Cookies and local storage</h2>
           <p>
-            The site stores your dark or light palette choice in browser local
-            storage. That choice is used only to remember the palette you
-            selected. It is not used for advertising or cross-site tracking.
+            The site stores your visual theme choice in browser local storage
+            and a first-party cookie. That choice is used only to remember the
+            theme you selected. It is not used for advertising or cross-site
+            tracking.
           </p>
 
           <h2>Vulnerability disclosure</h2>
@@ -157,7 +158,7 @@ Preferred-Languages: en
 Canonical: {AGENCY_CONTACT.url}/.well-known/security.txt
 Policy: {AGENCY_CONTACT.url}/privacy</pre>
 
-          <p><em>Last updated: November 5, 2026.</em></p>
+          <p><em>Last updated: December 30, 2026.</em></p>
         </div>
       </div>
     </section>

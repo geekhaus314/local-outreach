@@ -29,8 +29,10 @@
   let notes = $state('');
   let company = $state('');
   let scan = $state<ScanResult | null>(null);
+  let followUpOpen = $state(false);
 
   const isBusy = $derived(status === 'submitting' || status === 'scanning');
+  const showFollowUp = $derived(followUpOpen || scan !== null || status === 'error' || status === 'unavailable');
 
   function reset(): void {
     status = 'idle';
@@ -41,6 +43,7 @@
     website = '';
     notes = '';
     scan = null;
+    followUpOpen = false;
   }
 
   async function runScan(): Promise<void> {
@@ -68,16 +71,23 @@
       if (!response.ok) {
         status = 'error';
         message = body && 'error' in body && body.error ? body.error : 'The instant check could not finish.';
+        followUpOpen = true;
         return;
       }
 
       scan = body as ScanResult;
       status = 'scanned';
+      followUpOpen = true;
     } catch (error) {
       console.error('Instant checkup failed', error);
       status = 'error';
       message = 'The instant check could not finish. Please try again.';
+      followUpOpen = true;
     }
+  }
+
+  function skipToHandReview(): void {
+    followUpOpen = true;
   }
 
   async function handleSubmit(event: SubmitEvent): Promise<void> {
@@ -166,6 +176,11 @@
         {status === 'scanning' ? 'Checking the homepage…' : 'Run the instant report'}
       </button>
       <p class={styles.scanNote}>Automated first look. No email required.</p>
+      {#if !showFollowUp}
+        <button class={styles.skipReview} type="button" onclick={skipToHandReview}>
+          Skip to the hand review
+        </button>
+      {/if}
     </div>
 
     {#if scan}
@@ -189,40 +204,6 @@
       </section>
     {/if}
 
-    <p class={styles.followLead}>Want Jake to review it by hand? Leave a name and email.</p>
-
-    <div class={styles.row}>
-      <div class={styles.field}>
-        <label for="checkup-name">Your name *</label>
-        <input id="checkup-name" name="name" type="text" required autocomplete="name" bind:value={name} />
-      </div>
-      <div class={styles.field}>
-        <label for="checkup-email">Email *</label>
-        <input id="checkup-email" name="email" type="email" required autocomplete="email" placeholder="you@yourbusiness.com" bind:value={email} />
-      </div>
-    </div>
-
-    <div class={styles.field}>
-      <label for="checkup-notes">Anything we should know? (optional)</label>
-      <textarea
-        id="checkup-notes"
-        name="message"
-        rows="4"
-        placeholder="What the site is for, what has gone wrong, deadlines…"
-        bind:value={notes}
-      ></textarea>
-    </div>
-
-    <div class={styles.honeypot} aria-hidden="true">
-      <label for="checkup-company">Company</label>
-      <input id="checkup-company" name="company" type="text" tabindex="-1" autocomplete="off" bind:value={company} />
-    </div>
-
-    <label class={styles.consent}>
-      <input type="checkbox" bind:checked={consent} required />
-      <span>Web Rehab STL may email the checkup report to me. No newsletter, no drip campaign.</span>
-    </label>
-
     {#if status === 'error' || status === 'unavailable'}
       <p class={styles.error} role="alert">
         {message}
@@ -232,11 +213,47 @@
       </p>
     {/if}
 
-    <div class={styles.actions}>
-      <button class={styles.submit} type="submit" disabled={isBusy}>
-        {status === 'submitting' ? 'Sending…' : 'Request the follow-up review'}
-      </button>
-      <p class={styles.privacy}>By submitting, you agree to our <a href="/privacy">privacy notice</a>.</p>
+    <div class={styles.honeypot} aria-hidden="true">
+      <label for="checkup-company">Company</label>
+      <input id="checkup-company" name="company" type="text" tabindex="-1" autocomplete="off" bind:value={company} />
     </div>
+
+    {#if showFollowUp}
+      <p class={styles.followLead}>Want Jake to review it by hand? Leave a name and email.</p>
+
+      <div class={styles.row}>
+        <div class={styles.field}>
+          <label for="checkup-name">Your name *</label>
+          <input id="checkup-name" name="name" type="text" required autocomplete="name" bind:value={name} />
+        </div>
+        <div class={styles.field}>
+          <label for="checkup-email">Email *</label>
+          <input id="checkup-email" name="email" type="email" required autocomplete="email" placeholder="you@yourbusiness.com" bind:value={email} />
+        </div>
+      </div>
+
+      <div class={styles.field}>
+        <label for="checkup-notes">Anything we should know? (optional)</label>
+        <textarea
+          id="checkup-notes"
+          name="message"
+          rows="3"
+          placeholder="What the site is for, what has gone wrong, deadlines…"
+          bind:value={notes}
+        ></textarea>
+      </div>
+
+      <label class={styles.consent}>
+        <input type="checkbox" bind:checked={consent} required />
+        <span>Web Rehab STL may email the checkup report to me. No newsletter, no drip campaign.</span>
+      </label>
+
+      <div class={styles.actions}>
+        <button class={styles.submit} type="submit" disabled={isBusy}>
+          {status === 'submitting' ? 'Sending…' : 'Request the follow-up review'}
+        </button>
+        <p class={styles.privacy}>By submitting, you agree to our <a href="/privacy">privacy notice</a>.</p>
+      </div>
+    {/if}
   </form>
 {/if}

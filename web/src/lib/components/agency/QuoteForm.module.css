@@ -104,8 +104,8 @@
 
 .submit:hover:not(:disabled) {
   border-color: var(--color-accent);
-  background: var(--color-accent);
-  color: var(--color-accent-contrast);
+  background: var(--color-surface-strong);
+  color: var(--color-text);
 }
 
 .submit:disabled {

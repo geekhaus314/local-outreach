@@ -8,17 +8,24 @@
 /* Hero — dense split: offer + form */
 .hero {
   position: relative;
-  overflow: hidden;
+  overflow: visible;
   border-bottom: 1px solid var(--color-border);
   padding-block: clamp(1.75rem, 4vw, 2.75rem) clamp(1.5rem, 3.5vw, 2.4rem);
 }
 
 .heroSplit {
   position: relative;
+  z-index: 2;
   display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-  gap: clamp(1.5rem, 4vw, 2.75rem);
+  grid-template-columns: minmax(0, 1.05fr) minmax(180px, 0.7fr) minmax(0, 0.95fr);
+  gap: clamp(1rem, 3vw, 1.8rem);
   align-items: start;
+}
+
+.heroScene {
+  position: relative;
+  min-height: 380px;
+  overflow: visible;
 }
 
 .heroCopy {
@@ -54,9 +61,9 @@
   max-width: 16ch;
   color: var(--color-text);
   font-size: clamp(1.85rem, 4.6vw, 3.1rem);
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  line-height: 1.08;
+  font-weight: var(--heading-weight, 700);
+  letter-spacing: var(--heading-spacing, -0.03em);
+  line-height: 1.05;
 }
 
 .subhead {
@@ -92,19 +99,22 @@
 }
 
 .cta:hover {
-  background: var(--color-accent);
+  background: var(--color-surface-strong);
   border-color: var(--color-accent);
-  color: var(--color-accent-contrast, var(--color-bg));
+  color: var(--color-text);
 }
 
 .ctaGhost {
   display: inline-block;
+  box-sizing: border-box;
   padding: 0.8rem 1.2rem;
   border: 1px solid var(--color-border-strong, var(--color-border));
+  box-shadow: inset 0 0 0 1px var(--color-border-strong, var(--color-border));
   border-radius: var(--radius-sm);
   color: var(--color-text);
   font-weight: 600;
   text-decoration: none;
+  overflow: visible;
   transition: border-color 160ms ease, color 160ms ease;
 }
 
@@ -119,8 +129,9 @@
 
 .formCard {
   padding: 1.15rem 1.2rem 1.25rem;
-  border: 1px solid var(--color-border);
+  border: var(--border-width, 1px) var(--border-style, solid) var(--color-border);
   background: var(--color-surface);
+  box-shadow: var(--panel-shadow, none);
 }
 
 .formEyebrow {
@@ -276,6 +287,28 @@
   line-height: 1.5;
 }
 
+.founder {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  gap: 0.85rem;
+  align-items: center;
+  margin: 1.1rem 0 0;
+}
+
+.founder img {
+  display: block;
+  width: 5.5rem;
+  height: 6.8rem;
+  object-fit: cover;
+  object-position: center 18%;
+  border: 1px solid var(--color-border);
+}
+
+.founder figcaption {
+  color: var(--color-text-muted);
+  font-size: 0.88rem;
+}
+
 /* Keep copy visible even before reveal JS runs. */
 [data-reveal] {
   opacity: 1;
@@ -287,6 +320,10 @@
   .processList,
   .proofGrid {
     grid-template-columns: 1fr;
+  }
+
+  .heroScene {
+    min-height: 240px;
   }
 
   .headline {

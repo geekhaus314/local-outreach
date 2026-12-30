@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="%slag.theme%">
+<html lang="en" data-theme="%slag.theme%" data-agency-theme="%slag.agencyTheme%">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -8,6 +8,52 @@
     <script>
       (function () {
         try {
+          var host = (location.hostname || '').toLowerCase().replace(/\.+$/, '');
+          var path = location.pathname || '/';
+          var agencyHost =
+            host === 'webrehabstl.com' ||
+            host === 'www.webrehabstl.com' ||
+            host === 'localhost' ||
+            host === '127.0.0.1';
+          var admin = path === '/admin' || path.indexOf('/admin/') === 0;
+          var prospect = /(?:^|[?&])prospect=/.test(location.search);
+          if (agencyHost && !admin && !prospect) {
+            var agencyThemes = {
+              nocturne: '#0b0c10',
+              matrix: '#020603',
+              cyan: '#030a12',
+              paper: '#f0e8d2',
+              blueprint: '#08234a'
+            };
+            var savedAgency = null;
+            try {
+              savedAgency = window.localStorage.getItem('webrehabstl.theme');
+            } catch (storageError) {
+              savedAgency = null;
+            }
+            var cookieMatch = document.cookie.match(/(?:^|; )webrehabstl-theme=([^;]+)/);
+            var cookieTheme = cookieMatch ? decodeURIComponent(cookieMatch[1]) : null;
+            var agencyTheme = agencyThemes[savedAgency]
+              ? savedAgency
+              : agencyThemes[cookieTheme]
+                ? cookieTheme
+                : 'nocturne';
+            document.documentElement.setAttribute('data-agency-theme', agencyTheme);
+            var fx = 'on';
+            try {
+              fx = window.localStorage.getItem('webrehabstl.themeFx') === 'off' ? 'off' : 'on';
+            } catch (fxError) {
+              fx = 'on';
+            }
+            document.documentElement.setAttribute('data-theme-fx', fx);
+            document.documentElement.style.background = agencyThemes[agencyTheme];
+            var agencyMeta = document.querySelector('meta[name="theme-color"]');
+            if (agencyMeta) agencyMeta.setAttribute('content', agencyThemes[agencyTheme]);
+            return;
+          }
+
+          document.documentElement.removeAttribute('data-agency-theme');
+
           var names = Object.keys({ 'hair-restoration-clinical': 0, 'smp-ink': 0, 'laser-precision': 0, 'salon-wellness': 0, 'restaurant-luxury': 0, 'automotive-industrial': 0, 'roofing-storm': 0, 'hvac-service': 0, 'plumbing-emergency': 0, 'electrical-circuit': 0, 'dental-clinical': 0, 'veterinary-warm': 0, 'retail-boutique': 0, 'general-honest': 0 });
           var colors = {
             'hair-restoration-clinical': '#0b1320',
