@@ -160,9 +160,6 @@
 
 <AgencyChrome current="/">
   <section class={styles.hero}>
-    {#if HeroScene}
-      <HeroScene />
-    {/if}
     <div class={`${styles.shell} ${styles.heroSplit}`}>
       <div class={styles.heroCopy}>
         <p class={styles.brandSignal} use:reveal>
@@ -176,6 +173,12 @@
           <a class={styles.ctaGhost} data-button="ghost" href={heroSecondaryCta.href}>{heroSecondaryCta.label}</a>
         </div>
         <p class={styles.heroProof} use:reveal={{ delay: 220 }}>{heroProofLine.text}</p>
+      </div>
+
+      <div class={styles.heroScene} aria-hidden="true">
+        {#if HeroScene}
+          <HeroScene />
+        {/if}
       </div>
 
       <div class={styles.heroForm} id="checkup" use:reveal={{ delay: 100 }}>

@@ -15,6 +15,9 @@ const css = readFileSync(new URL('../src/lib/styles/agency-themes.css', import.m
 const html = readFileSync(new URL('../src/app.html', import.meta.url), 'utf8');
 const hero = readFileSync(new URL('../src/lib/components/agency/HeroScene.svelte', import.meta.url), 'utf8');
 const chrome = readFileSync(new URL('../src/lib/components/agency/AgencyChrome.svelte', import.meta.url), 'utf8');
+const emblem = readFileSync(new URL('../src/lib/components/agency/BrandMark.svelte', import.meta.url), 'utf8');
+const fx = readFileSync(new URL('../src/lib/components/agency/ThemeFx.svelte', import.meta.url), 'utf8');
+const checkup = readFileSync(new URL('../src/lib/components/agency/CheckupForm.svelte', import.meta.url), 'utf8');
 
 function lin(channel) {
   const value = channel / 255;
@@ -95,4 +98,25 @@ test('agency chrome no longer uses the PR 15 palette toggle or display fonts', (
   assert.doesNotMatch(chrome, /Plus Jakarta Sans/);
   assert.doesNotMatch(chrome, /webrehabstl\.palette/);
   assert.match(chrome, /ThemeDock/);
+  assert.match(chrome, /ThemeFx/);
+  assert.match(chrome, /Space Grotesk|space-grotesk/);
+});
+
+test('emblem is a cracked-pane repair mark with no heartbeat or monogram', () => {
+  assert.match(emblem, /class="crack"/);
+  assert.match(emblem, /class="stitch"/);
+  assert.doesNotMatch(emblem, /pulse/);
+  assert.doesNotMatch(emblem, /M16 46h10/);
+});
+
+test('paper theme keeps Jake\'s lyric quotes, doodles, and original sticker', () => {
+  assert.match(fx, /So long and goodnight/);
+  assert.match(fx, /The taste of ink is getting old/);
+  assert.match(fx, /doodle-layer/);
+  assert.match(fx, /VOLT/);
+});
+
+test('follow-up fields stay collapsed until the instant report returns', () => {
+  assert.match(checkup, /\{#if scan\}/);
+  assert.match(checkup, /Request the follow-up review/);
 });

@@ -1,9 +1,8 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
-  import '@fontsource/cormorant-garamond/latin-500.css';
-  import '@fontsource/cormorant-garamond/latin-600.css';
-  import '@fontsource/cormorant-garamond/latin-500-italic.css';
-  import '@fontsource/cormorant-garamond/latin-600-italic.css';
+  import '@fontsource/space-grotesk/latin-500.css';
+  import '@fontsource/space-grotesk/latin-700.css';
+  import '@fontsource/permanent-marker/latin-400.css';
   import '@fontsource/inter/latin-400.css';
   import '@fontsource/inter/latin-600.css';
   import '@fontsource/inter/latin-700.css';
@@ -12,17 +11,19 @@
   import styles from './AgencyChrome.module.css';
   import BrandMark from './BrandMark.svelte';
   import ThemeDock from './ThemeDock.svelte';
+  import ThemeFx from './ThemeFx.svelte';
   import { AGENCY_CONTACT } from '$lib/data/agency-content';
   import { restoreAgencyTheme } from '$lib/stores/agency-theme.svelte';
 
   let { children, current = '/' }: { children: Snippet; current?: string } = $props();
+  let menuOpen = $state(false);
 
   const nav = [
     { href: '/services', label: 'Services' },
     { href: '/about', label: 'About' },
     { href: '/work', label: 'Work' },
     { href: '/designs', label: 'Designs' },
-    { href: '/#checkup', label: 'Free checkup' }
+    { href: '/#checkup', label: 'Checkup' }
   ];
 
   onMount(() => {
@@ -39,7 +40,17 @@
         <BrandMark />
       </a>
 
-      <nav class={styles.nav} aria-label="Primary">
+      <button
+        class={styles.menuBtn}
+        type="button"
+        aria-expanded={menuOpen}
+        aria-controls="agency-nav"
+        onclick={() => (menuOpen = !menuOpen)}
+      >
+        {menuOpen ? 'Close' : 'Menu'}
+      </button>
+
+      <nav id="agency-nav" class={`${styles.nav} ${menuOpen ? styles.navOpen : ''}`} aria-label="Primary">
         {#each nav as item}
           <a href={item.href} aria-current={current === item.href ? 'page' : undefined}>{item.label}</a>
         {/each}
@@ -49,9 +60,10 @@
         <a class={styles.phone} href={`tel:${AGENCY_CONTACT.phone}`}>{AGENCY_CONTACT.phoneDisplay}</a>
       </div>
     </div>
+    <ThemeDock />
   </header>
 
-  <ThemeDock />
+  <ThemeFx />
 
   <main id="main">
     {@render children()}

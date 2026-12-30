@@ -206,7 +206,7 @@
     inset: 0;
     overflow: hidden;
     pointer-events: none;
-    opacity: 0.72;
+    opacity: 0.9;
     color: var(--color-accent);
   }
 

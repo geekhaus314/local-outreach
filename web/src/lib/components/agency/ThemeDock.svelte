@@ -37,26 +37,50 @@
       onfocus={syncFromDom}
     >
       <i aria-hidden="true" style={`background:${def.accent}; box-shadow: 0 0 0 1px ${def.page}`}></i>
-      {def.label}
+      <span>{def.label}</span>
     </button>
   {/each}
 </nav>
 
 <style>
   .dock {
-    position: fixed;
-    left: 14px;
-    bottom: 14px;
-    z-index: 80;
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-start;
     gap: 6px;
-    max-width: calc(100vw - 28px);
-    padding: 7px 9px;
-    background: var(--color-surface);
-    border: var(--border-width, 1px) var(--border-style, solid) var(--color-border);
+    padding: 0.4rem 0.7rem 0.55rem;
+    background: var(--color-bg);
+    border-top: 1px solid var(--color-border);
     color: var(--color-text);
+  }
+
+  @media (max-width: 760px) {
+    .dock {
+      position: static;
+      left: auto;
+      bottom: auto;
+      max-width: none;
+      justify-content: flex-start;
+      gap: 0.35rem;
+      padding: 0.3rem 0.7rem 0.45rem;
+      border: 0;
+      border-top: 1px solid var(--color-border);
+      background: var(--color-bg);
+      overflow-x: auto;
+      flex-wrap: nowrap;
+    }
+
+    .dock button span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+    }
+
+    .dock button {
+      padding: 0.35rem;
+    }
   }
 
   button {
@@ -95,13 +119,29 @@
   @media (max-width: 760px) {
     .dock {
       position: static;
-      right: auto;
+      left: auto;
       bottom: auto;
       max-width: none;
-      justify-content: center;
-      border-left: 0;
-      border-right: 0;
-      padding: 0.55rem 0.6rem;
+      justify-content: flex-start;
+      gap: 0.35rem;
+      padding: 0.3rem 0.7rem 0.45rem;
+      border: 0;
+      border-top: 1px solid var(--color-border);
+      background: var(--color-bg);
+      overflow-x: auto;
+      flex-wrap: nowrap;
+    }
+
+    .dock button span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+    }
+
+    .dock button {
+      padding: 0.35rem;
     }
   }
 </style>

@@ -5,89 +5,80 @@
   }: { variant?: 'lockup' | 'emblem'; title?: string } = $props();
 </script>
 
+{#snippet mark()}
+  <g class="mark">
+    <path class="shard shard-a" d="M18 22 34 14 40 30 24 38Z"></path>
+    <path class="shard shard-b" d="M48 12 70 20 64 38 44 32Z"></path>
+    <path class="shard shard-c" d="M14 46 32 42 36 62 16 68Z"></path>
+    <path class="shard shard-d" d="M46 44 72 40 76 64 50 70Z"></path>
+    <path class="shard shard-e" d="M28 68 48 64 52 82 30 84Z"></path>
+    <path class="crack" d="M40 18 36 34 44 48 38 66 46 80"></path>
+    <path class="stitch" d="M30 36 50 30M28 50 54 46M32 64 52 60"></path>
+    <path class="web" d="M22 28 66 26M20 54 70 52M34 18 58 78"></path>
+    <circle class="node" cx="36" cy="34" r="2.4"></circle>
+    <circle class="node" cx="44" cy="48" r="2.4"></circle>
+    <circle class="node" cx="38" cy="66" r="2.4"></circle>
+  </g>
+{/snippet}
+
 {#if variant === 'emblem'}
   <svg class="emblem" viewBox="0 0 88 88" role="img" aria-label={title}>
-    <circle class="disc" cx="42" cy="42" r="34"></circle>
-    <circle class="inner" cx="42" cy="42" r="24"></circle>
-    <path class="ring" d="M75.92 39.63A34 34 0 1 1 60.02 13.17"></path>
-    <path class="ticks" d="M42 4v10M42 70v10M4 42h10M70 42h10"></path>
-    <path class="pulse" d="M14 46h11l3.5-1 4.5-18 6.5 34 5.5-24 4.5 8h20"></path>
-    <path class="stitch" d="M60.4 24.8 76.2 12.6M64.6 32.2 83.1 24.4"></path>
-    <rect class="node" x="12.4" y="42.4" width="6.4" height="6.4"></rect>
-    <rect class="node" x="65.2" y="42.4" width="6.4" height="6.4"></rect>
+    {@render mark()}
   </svg>
 {:else}
-  <svg class="lockup" viewBox="0 0 468 88" role="img" aria-label={title}>
-    <g transform="translate(2 2)">
-      <circle class="disc" cx="42" cy="42" r="34"></circle>
-      <circle class="inner" cx="42" cy="42" r="24"></circle>
-      <path class="ring" d="M75.92 39.63A34 34 0 1 1 60.02 13.17"></path>
-      <path class="ticks" d="M42 4v10M42 70v10M4 42h10M70 42h10"></path>
-      <path class="pulse" d="M14 46h11l3.5-1 4.5-18 6.5 34 5.5-24 4.5 8h20"></path>
-      <path class="stitch" d="M60.4 24.8 76.2 12.6M64.6 32.2 83.1 24.4"></path>
-      <rect class="node" x="12.4" y="42.4" width="6.4" height="6.4"></rect>
-      <rect class="node" x="65.2" y="42.4" width="6.4" height="6.4"></rect>
-    </g>
-    <text class="name" x="108" y="46">WEB REHAB</text>
-    <text class="place" x="110" y="70">ST. LOUIS · MISSOURI</text>
+  <svg class="lockup" viewBox="0 0 420 88" role="img" aria-label={title}>
+    <g transform="translate(2 2)">{@render mark()}</g>
+    <text class="name" x="100" y="42">WEB REHAB</text>
+    <text class="place" x="102" y="66">STL · REPAIR</text>
   </svg>
 {/if}
 
 <style>
   .lockup {
     display: block;
-    width: min(248px, 62vw);
+    width: min(220px, 58vw);
     height: auto;
     overflow: visible;
   }
 
   .emblem {
     display: block;
-    width: 2.6rem;
-    height: 2.6rem;
+    width: 2.35rem;
+    height: 2.35rem;
   }
 
-  .disc {
-    fill: color-mix(in srgb, var(--color-accent) 16%, transparent);
-  }
-
-  .inner,
-  .ring,
-  .ticks,
-  .pulse,
-  .stitch {
+  .shard,
+  .crack,
+  .stitch,
+  .web {
     fill: none;
-    stroke-linecap: round;
-    stroke-linejoin: round;
+    stroke-linejoin: miter;
+    stroke-linecap: square;
   }
 
-  .inner {
-    stroke: color-mix(in srgb, var(--color-accent) 50%, transparent);
-    stroke-width: 1.5;
-  }
-
-  .ring {
-    stroke: var(--color-accent);
-    stroke-width: 5;
-  }
-
-  .ticks {
+  .shard {
+    fill: color-mix(in srgb, var(--color-accent) 16%, transparent);
     stroke: var(--color-text);
-    stroke-width: 2.6;
+    stroke-width: 2.2;
   }
 
-  .pulse {
+  .crack {
     stroke: var(--color-accent);
-    stroke-width: 3.5;
+    stroke-width: 2.8;
   }
 
   .stitch {
-    stroke: var(--color-text);
-    stroke-width: 3.2;
+    stroke: var(--color-accent);
+    stroke-width: 2.4;
+  }
+
+  .web {
+    stroke: color-mix(in srgb, var(--color-text) 55%, transparent);
+    stroke-width: 1.2;
   }
 
   .node {
-    fill: var(--color-text);
+    fill: var(--color-accent);
   }
 
   .name,
@@ -98,29 +89,21 @@
   .name {
     fill: var(--color-text);
     font-family: var(--font-display);
-    font-size: 30px;
-    letter-spacing: -0.8px;
+    font-size: 28px;
+    letter-spacing: 0.04em;
   }
 
   .place {
     fill: var(--color-accent);
-    font-family: var(--font-body);
+    font-family: var(--font-mono);
     font-size: 12px;
-    letter-spacing: 3.4px;
+    letter-spacing: 0.22em;
   }
 
-  :global(html[data-agency-theme='nocturne']) .lockup,
-  :global(html[data-agency-theme='nocturne']) .emblem {
-    filter: drop-shadow(0 0 10px rgb(251 113 133 / 0.35));
-  }
-
-  :global(html[data-agency-theme='matrix']) .ring {
-    stroke-dasharray: 8 5;
+  :global(html[data-agency-theme='matrix']) .shard,
+  :global(html[data-agency-theme='matrix']) .crack,
+  :global(html[data-agency-theme='matrix']) .stitch {
     stroke-linecap: butt;
-  }
-
-  :global(html[data-agency-theme='matrix']) .inner {
-    stroke-dasharray: 2 4;
   }
 
   :global(html[data-agency-theme='matrix']) .name,
@@ -130,61 +113,28 @@
     font-family: var(--font-mono);
   }
 
-  :global(html[data-agency-theme='matrix']) .lockup,
-  :global(html[data-agency-theme='matrix']) .emblem {
-    filter: drop-shadow(0 0 8px rgb(74 222 128 / 0.45));
-  }
-
-  :global(html[data-agency-theme='cyan']) .ring {
-    stroke-dasharray: 3 5;
-  }
-
-  :global(html[data-agency-theme='cyan']) .lockup,
-  :global(html[data-agency-theme='cyan']) .emblem {
-    filter: drop-shadow(0 0 10px rgb(56 189 248 / 0.4));
-  }
-
-  :global(html[data-agency-theme='paper']) .disc {
+  :global(html[data-agency-theme='paper']) .shard {
     fill: rgb(26 40 71 / 0.06);
-  }
-
-  :global(html[data-agency-theme='paper']) .ring,
-  :global(html[data-agency-theme='paper']) .pulse {
     stroke: #1a2847;
   }
 
+  :global(html[data-agency-theme='paper']) .crack,
   :global(html[data-agency-theme='paper']) .stitch,
-  :global(html[data-agency-theme='paper']) .place {
+  :global(html[data-agency-theme='paper']) .node {
     stroke: #8f1d24;
     fill: #8f1d24;
   }
 
+  :global(html[data-agency-theme='paper']) .crack,
   :global(html[data-agency-theme='paper']) .stitch {
     fill: none;
   }
 
-  :global(html[data-agency-theme='paper']) .node {
-    fill: #8f1d24;
+  :global(html[data-agency-theme='blueprint']) .shard {
+    stroke-dasharray: 4 3;
   }
 
-  :global(html[data-agency-theme='blueprint']) .inner {
-    stroke: #93c5fd;
-    stroke-dasharray: 3 3;
-  }
-
-  :global(html[data-agency-theme='blueprint']) .ring,
-  :global(html[data-agency-theme='blueprint']) .ticks {
-    stroke: #eff6ff;
-    stroke-dasharray: 5 4;
-    stroke-linecap: butt;
-  }
-
-  :global(html[data-agency-theme='blueprint']) .pulse,
-  :global(html[data-agency-theme='blueprint']) .stitch {
-    stroke: #bfdbfe;
-  }
-
-  :global(html[data-agency-theme='blueprint']) .node {
-    fill: #eff6ff;
+  :global(html[data-agency-theme='cyan']) .shard {
+    fill: rgb(56 189 248 / 0.12);
   }
 </style>

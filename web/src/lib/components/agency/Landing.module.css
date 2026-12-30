@@ -11,16 +11,22 @@
   overflow: hidden;
   border-bottom: 1px solid var(--color-border);
   padding-block: clamp(1.75rem, 4vw, 2.75rem) clamp(1.5rem, 3.5vw, 2.4rem);
-  min-height: min(78vh, 720px);
 }
 
 .heroSplit {
   position: relative;
   z-index: 2;
   display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-  gap: clamp(1.5rem, 4vw, 2.75rem);
+  grid-template-columns: minmax(0, 1.05fr) minmax(180px, 0.7fr) minmax(0, 0.95fr);
+  gap: clamp(1rem, 3vw, 1.8rem);
   align-items: start;
+}
+
+.heroScene {
+  position: relative;
+  min-height: 280px;
+  border: 1px solid var(--color-border);
+  background: color-mix(in srgb, var(--color-surface) 70%, transparent);
 }
 
 .heroCopy {
@@ -56,9 +62,9 @@
   max-width: 16ch;
   color: var(--color-text);
   font-size: clamp(1.85rem, 4.6vw, 3.1rem);
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  line-height: 1.08;
+  font-weight: var(--heading-weight, 700);
+  letter-spacing: var(--heading-spacing, -0.03em);
+  line-height: 1.05;
 }
 
 .subhead {
@@ -121,8 +127,9 @@
 
 .formCard {
   padding: 1.15rem 1.2rem 1.25rem;
-  border: 1px solid var(--color-border);
+  border: var(--border-width, 1px) var(--border-style, solid) var(--color-border);
   background: var(--color-surface);
+  box-shadow: var(--panel-shadow, none);
 }
 
 .formEyebrow {
@@ -311,6 +318,10 @@
   .processList,
   .proofGrid {
     grid-template-columns: 1fr;
+  }
+
+  .heroScene {
+    min-height: 180px;
   }
 
   .headline {

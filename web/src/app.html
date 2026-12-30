@@ -39,6 +39,13 @@
                 ? cookieTheme
                 : 'nocturne';
             document.documentElement.setAttribute('data-agency-theme', agencyTheme);
+            var fx = 'on';
+            try {
+              fx = window.localStorage.getItem('webrehabstl.themeFx') === 'off' ? 'off' : 'on';
+            } catch (fxError) {
+              fx = 'on';
+            }
+            document.documentElement.setAttribute('data-theme-fx', fx);
             document.documentElement.style.background = agencyThemes[agencyTheme];
             var agencyMeta = document.querySelector('meta[name="theme-color"]');
             if (agencyMeta) agencyMeta.setAttribute('content', agencyThemes[agencyTheme]);

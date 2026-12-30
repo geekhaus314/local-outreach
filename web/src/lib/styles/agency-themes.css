@@ -1,18 +1,19 @@
-/* Agency theme engine for webrehabstl.com.
-   Five looks, switched by html[data-agency-theme]. Tenant previews never
-   set this attribute, so their vertical themes stay untouched. */
+/* Agency theme engine. Each theme changes type, geometry, and atmosphere,
+   not only color. Tenant previews never set data-agency-theme. */
 
 html[data-agency-theme] {
-  --font-display: "Cormorant Garamond", Georgia, serif;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
   --font-body: "Inter", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
-  --heading-style: italic;
+  --heading-style: normal;
   --heading-case: none;
-  --heading-spacing: -0.03em;
+  --heading-spacing: -0.04em;
+  --heading-weight: 700;
   --radius-sm: 2px;
   --radius-md: 2px;
   --border-style: solid;
   --border-width: 1px;
+  --panel-shadow: none;
   --dock-height: 4.75rem;
   color-scheme: dark;
 }
@@ -39,9 +40,9 @@ html[data-agency-theme='nocturne'] {
 html[data-agency-theme='matrix'] {
   --font-display: "IBM Plex Mono", ui-monospace, monospace;
   --font-body: "IBM Plex Mono", ui-monospace, monospace;
-  --heading-style: normal;
   --heading-case: uppercase;
-  --heading-spacing: 0.04em;
+  --heading-spacing: 0.06em;
+  --heading-weight: 600;
   --radius-sm: 0;
   --radius-md: 0;
   --border-width: 2px;
@@ -64,10 +65,10 @@ html[data-agency-theme='matrix'] {
 }
 
 html[data-agency-theme='cyan'] {
-  --font-display: "Inter", system-ui, sans-serif;
-  --font-body: "Inter", system-ui, sans-serif;
-  --heading-style: normal;
-  --heading-spacing: -0.04em;
+  --heading-spacing: -0.05em;
+  --heading-weight: 700;
+  --radius-sm: 0;
+  --radius-md: 0;
   --color-bg: #030a12;
   --color-bg-alt: #06111c;
   --color-surface: #071624;
@@ -86,8 +87,10 @@ html[data-agency-theme='cyan'] {
 
 html[data-agency-theme='paper'] {
   color-scheme: light;
-  --heading-style: normal;
-  --heading-spacing: -0.01em;
+  --font-display: "Permanent Marker", "Comic Sans MS", cursive;
+  --font-body: "Inter", system-ui, sans-serif;
+  --heading-spacing: 0.01em;
+  --heading-weight: 400;
   --color-bg: #f0e8d2;
   --color-bg-alt: #e7dcc0;
   --color-surface: #f7f1e1;
@@ -100,6 +103,7 @@ html[data-agency-theme='paper'] {
   --color-brand-contrast: #f7f1e1;
   --color-accent: #8f1d24;
   --color-accent-contrast: #f7f1e1;
+  --panel-shadow: 4px 4px 0 rgb(23 20 17 / 0.85);
   --canvas-image:
     linear-gradient(to right, #161513 0, #22201d 12px, #11100e 16px, transparent 16px),
     linear-gradient(to right, transparent 54px, rgb(196 62 62 / 0.5) 54px, rgb(196 62 62 / 0.5) 56px, transparent 56px),
@@ -110,9 +114,9 @@ html[data-agency-theme='paper'] {
 html[data-agency-theme='blueprint'] {
   --font-display: "IBM Plex Mono", ui-monospace, monospace;
   --font-body: "IBM Plex Mono", ui-monospace, monospace;
-  --heading-style: normal;
   --heading-case: uppercase;
-  --heading-spacing: 0.08em;
+  --heading-spacing: 0.1em;
+  --heading-weight: 600;
   --radius-sm: 0;
   --radius-md: 0;
   --border-style: dashed;
@@ -154,6 +158,7 @@ html[data-agency-theme] h6 {
   color: var(--color-text);
   font-family: var(--font-display);
   font-style: var(--heading-style);
+  font-weight: var(--heading-weight);
   text-transform: var(--heading-case);
   letter-spacing: var(--heading-spacing);
 }
@@ -178,22 +183,56 @@ html[data-agency-theme='paper'] body {
   background-repeat: no-repeat, no-repeat, repeat;
 }
 
-html[data-agency-theme='matrix'] body::after {
+html[data-agency-theme] body::after {
   content: "";
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 70;
-  background: repeating-linear-gradient(
-    to bottom,
-    transparent 0 2px,
-    rgb(0 0 0 / 0.18) 2px 4px
-  );
+  opacity: 0;
+}
+
+html[data-agency-theme='nocturne'][data-theme-fx='on'] body::after {
+  opacity: 1;
+  background:
+    radial-gradient(120% 90% at 50% 40%, transparent 55%, rgb(0 0 0 / 0.5) 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+}
+
+html[data-agency-theme='matrix'][data-theme-fx='on'] body::after {
+  opacity: 1;
+  background: repeating-linear-gradient(to bottom, transparent 0 2px, rgb(0 0 0 / 0.22) 2px 4px);
+}
+
+html[data-agency-theme='matrix'][data-theme-fx='on'] h1 {
+  text-shadow: 0 0 18px rgb(74 222 128 / 0.28);
+}
+
+html[data-agency-theme='cyan'][data-theme-fx='on'] body::after {
+  opacity: 0.75;
+  background: linear-gradient(to bottom, transparent 0%, rgb(56 189 248 / 0.07) 50%, transparent 100%);
+  background-size: 100% 240px;
+  animation: hud-sweep 7s linear infinite;
+}
+
+html[data-agency-theme='paper'][data-theme-fx='on'] body::after {
+  opacity: 1;
+  background: radial-gradient(ellipse at 50% 50%, transparent 58%, rgb(92 70 42 / 0.18) 100%);
+}
+
+html[data-agency-theme='blueprint'] .agency :global(section),
+html[data-agency-theme='blueprint'] :global(.formCard) {
+  position: relative;
+}
+
+@keyframes hud-sweep {
+  from { background-position: 0 -240px; }
+  to { background-position: 0 120vh; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html[data-agency-theme='matrix'] body::after {
-    opacity: 0.45;
+  html[data-agency-theme='cyan'][data-theme-fx='on'] body::after {
+    animation: none;
   }
 }
 
