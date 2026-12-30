@@ -311,6 +311,10 @@ the project estimator on `/services`. Estimator prices are the ones already
 published on the Astro studio site: `$1,200` fixed for a new site and
 `$900–$1,600` for a repair.
 
+The public agency site uses a five-theme engine (Nocturne, Matrix, Cyan, Paper,
+Blueprint). The choice is stored in `webrehabstl.theme` and restored before
+first paint. Tenant preview themes and `/admin` are unchanged.
+
 ---
 
 ## Legal and etiquette

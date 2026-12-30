@@ -127,8 +127,8 @@
           <h1 class={styles.title}>{service.name}</h1>
           <p class={styles.lede}>{service.summary}</p>
           <div class={styles.actions}>
-            <a class={styles.button} href="/#checkup">Get the free checkup</a>
-            <a class={styles.buttonGhost} href={`tel:${AGENCY_CONTACT.phone}`}>
+            <a class={styles.button} data-button="primary" href="/#checkup">Get the free checkup</a>
+            <a class={styles.buttonGhost} data-button="ghost" href={`tel:${AGENCY_CONTACT.phone}`}>
               Call {AGENCY_CONTACT.phoneDisplay}
             </a>
           </div>
@@ -194,7 +194,7 @@
             <p>The free checkup tells you what the site actually needs.</p>
           </div>
           <div class={styles.actions}>
-            <a class={styles.button} href="/#checkup">Request the free checkup</a>
+            <a class={styles.button} data-button="primary" href="/#checkup">Request the free checkup</a>
           </div>
         </div>
       </div>

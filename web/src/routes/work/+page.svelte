@@ -36,8 +36,8 @@
           after launch.
         </p>
         <div class={styles.actions}>
-          <a class={styles.button} href="/#checkup">Get the free checkup</a>
-          <a class={styles.buttonGhost} href={`tel:${AGENCY_CONTACT.phone}`}>
+          <a class={styles.button} data-button="primary" href="/#checkup">Get the free checkup</a>
+          <a class={styles.buttonGhost} data-button="ghost" href={`tel:${AGENCY_CONTACT.phone}`}>
             Call {AGENCY_CONTACT.phoneDisplay}
           </a>
         </div>
@@ -104,8 +104,8 @@
           <p>Start with the free checkup. The findings are yours either way.</p>
         </div>
         <div class={styles.actions}>
-          <a class={styles.button} href="/#checkup">Request the free checkup</a>
-          <a class={styles.buttonGhost} href={`mailto:${AGENCY_CONTACT.email}`}>
+          <a class={styles.button} data-button="primary" href="/#checkup">Request the free checkup</a>
+          <a class={styles.buttonGhost} data-button="ghost" href={`mailto:${AGENCY_CONTACT.email}`}>
             {AGENCY_CONTACT.email}
           </a>
         </div>

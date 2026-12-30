@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import styles from './Landing.module.css';
   import contentStyles from './AgencyContent.module.css';
   import AgencyChrome from './AgencyChrome.svelte';
@@ -138,6 +139,14 @@
 
   const faqItems: AgencyFaq[] = agencyFaqs;
 
+  let HeroScene = $state<typeof import('./HeroScene.svelte').default | null>(null);
+
+  onMount(() => {
+    void import('./HeroScene.svelte').then((mod) => {
+      HeroScene = mod.default;
+    });
+  });
+
   const contactAside: ContactAside = {
     title: 'Talk to a person',
     phoneHref: `tel:${AGENCY_CONTACT.phone}`,
@@ -151,6 +160,9 @@
 
 <AgencyChrome current="/">
   <section class={styles.hero}>
+    {#if HeroScene}
+      <HeroScene />
+    {/if}
     <div class={`${styles.shell} ${styles.heroSplit}`}>
       <div class={styles.heroCopy}>
         <p class={styles.brandSignal} use:reveal>
@@ -160,8 +172,8 @@
         <h1 class={styles.headline} use:reveal={{ delay: 60 }}>{heroHeadline.text}</h1>
         <p class={styles.subhead} use:reveal={{ delay: 120 }}>{heroSupport.text}</p>
         <div class={styles.heroActions} use:reveal={{ delay: 180 }}>
-          <a class={styles.cta} href={heroPrimaryCta.href}>{heroPrimaryCta.label}</a>
-          <a class={styles.ctaGhost} href={heroSecondaryCta.href}>{heroSecondaryCta.label}</a>
+          <a class={styles.cta} data-button="primary" href={heroPrimaryCta.href}>{heroPrimaryCta.label}</a>
+          <a class={styles.ctaGhost} data-button="ghost" href={heroSecondaryCta.href}>{heroSecondaryCta.label}</a>
         </div>
         <p class={styles.heroProof} use:reveal={{ delay: 220 }}>{heroProofLine.text}</p>
       </div>
@@ -251,7 +263,7 @@
         </a>
       </div>
       <div class={styles.workActions}>
-        <a class={styles.ctaGhost} href={workStripLink.href}>{workStripLink.label}</a>
+        <a class={styles.ctaGhost} data-button="ghost" href={workStripLink.href}>{workStripLink.label}</a>
       </div>
     </div>
   </section>
@@ -297,9 +309,18 @@
             No account manager. No handoff. If something breaks, you know who
             answers the phone.
           </p>
+          <figure class={styles.founder} use:reveal={{ delay: 80 }}>
+            <img
+              src="/about/jake-viefhaus.webp"
+              alt="Jake Viefhaus in his St. Louis beanie, looking to the side."
+              width="576"
+              height="720"
+            />
+            <figcaption>Jake Viefhaus · Florissant, Missouri</figcaption>
+          </figure>
           <div class={contentStyles.actions}>
-            <a class={contentStyles.buttonGhost} href="/about">About Jake</a>
-            <a class={contentStyles.buttonGhost} href="/services">See the services</a>
+            <a class={contentStyles.buttonGhost} data-button="ghost" href="/about">About Jake</a>
+            <a class={contentStyles.buttonGhost} data-button="ghost" href="/services">See the services</a>
           </div>
         </div>
         <aside class={contentStyles.sideCard} use:reveal={{ delay: 90 }}>

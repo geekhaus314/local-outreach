@@ -1,18 +1,21 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
-  import '@fontsource/playfair-display/latin-600.css';
-  import '@fontsource/playfair-display/latin-700.css';
-  import '@fontsource/plus-jakarta-sans/latin-400.css';
-  import '@fontsource/plus-jakarta-sans/latin-600.css';
-  import '@fontsource/plus-jakarta-sans/latin-700.css';
+  import '@fontsource/cormorant-garamond/latin-500.css';
+  import '@fontsource/cormorant-garamond/latin-600.css';
+  import '@fontsource/cormorant-garamond/latin-500-italic.css';
+  import '@fontsource/cormorant-garamond/latin-600-italic.css';
+  import '@fontsource/inter/latin-400.css';
+  import '@fontsource/inter/latin-600.css';
+  import '@fontsource/inter/latin-700.css';
+  import '@fontsource/ibm-plex-mono/latin-400.css';
+  import '@fontsource/ibm-plex-mono/latin-600.css';
   import styles from './AgencyChrome.module.css';
   import BrandMark from './BrandMark.svelte';
+  import ThemeDock from './ThemeDock.svelte';
   import { AGENCY_CONTACT } from '$lib/data/agency-content';
+  import { restoreAgencyTheme } from '$lib/stores/agency-theme.svelte';
 
   let { children, current = '/' }: { children: Snippet; current?: string } = $props();
-
-  const PALETTE_KEY = 'webrehabstl.palette';
-  let palette = $state<'dark' | 'light'>('dark');
 
   const nav = [
     { href: '/services', label: 'Services' },
@@ -23,25 +26,11 @@
   ];
 
   onMount(() => {
-    try {
-      const saved = window.localStorage.getItem(PALETTE_KEY);
-      if (saved === 'light' || saved === 'dark') palette = saved;
-    } catch {
-      /* storage unavailable — the default palette is the right answer */
-    }
+    restoreAgencyTheme();
   });
-
-  function togglePalette(): void {
-    palette = palette === 'dark' ? 'light' : 'dark';
-    try {
-      window.localStorage.setItem(PALETTE_KEY, palette);
-    } catch {
-      /* storage unavailable — the toggle still works for this page view */
-    }
-  }
 </script>
 
-<div class={styles.agency} data-palette={palette}>
+<div class={styles.agency}>
   <a class={styles.skip} href="#main">Skip to content</a>
 
   <header class={styles.header}>
@@ -58,17 +47,11 @@
 
       <div class={styles.actions}>
         <a class={styles.phone} href={`tel:${AGENCY_CONTACT.phone}`}>{AGENCY_CONTACT.phoneDisplay}</a>
-        <button
-          type="button"
-          class={styles.palette}
-          onclick={togglePalette}
-          aria-label={`Switch to ${palette === 'dark' ? 'light' : 'dark'} palette`}
-        >
-          {palette === 'dark' ? 'Light' : 'Dark'}
-        </button>
       </div>
     </div>
   </header>
+
+  <ThemeDock />
 
   <main id="main">
     {@render children()}

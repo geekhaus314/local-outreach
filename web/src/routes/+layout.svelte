@@ -1,5 +1,6 @@
 <script lang="ts">
   import '../app.css';
+  import '$lib/styles/agency-themes.css';
   import { onMount, type Snippet } from 'svelte';
   import { browser } from '$app/environment';
   import ThemeSwitcher from '$lib/components/ThemeSwitcher.svelte';

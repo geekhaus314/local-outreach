@@ -167,9 +167,9 @@
 }
 
 .submit:hover:not(:disabled) {
-  background: var(--color-accent);
+  background: var(--color-surface-strong);
   border-color: var(--color-accent);
-  color: var(--color-accent-contrast, #fff);
+  color: var(--color-text);
 }
 
 .submit:disabled {

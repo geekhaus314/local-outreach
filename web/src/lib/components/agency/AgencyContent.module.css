@@ -100,8 +100,8 @@
 
 .button:hover {
   border-color: var(--color-accent);
-  background: var(--color-accent);
-  color: var(--color-accent-contrast);
+  background: var(--color-surface-strong);
+  color: var(--color-text);
 }
 
 .buttonGhost {
