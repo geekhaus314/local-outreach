@@ -14,6 +14,7 @@ export const GET: RequestHandler = ({ locals, url }) => {
       '',
       '/services',
       ...agencyServices.map((service) => `/services/${service.slug}`),
+      '/about',
       '/work',
       '/designs',
       '/privacy'

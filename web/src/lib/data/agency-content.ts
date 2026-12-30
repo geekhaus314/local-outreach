@@ -29,10 +29,10 @@ export const agencyServices: AgencyService[] = [
 		shortName: 'Website audit',
 		summary: 'A measured, plain-language report on what is broken and what to fix first.',
 		description:
-			'The free checkup runs the same automated checks used on every project. You get the findings in plain language, ordered by what is costing you customers, with no obligation to hire anyone.',
+			'The free checkup starts with an automated first look at the public homepage, then a follow-up review if you want one. You get the findings in plain language, ordered by what is costing you customers, with no obligation to hire anyone. It is a practical first review, not a guarantee of rankings or a substitute for a full technical audit.',
 		audience: 'Owners who suspect the site is quiet but do not know why.',
 		deliverables: [
-			'38 automated checks on the live site',
+			'Automated homepage findings from the live audit engine',
 			'Findings written in plain language, not jargon',
 			'A priority order: fix this first, then this',
 			'A clear answer on whether repair or rebuild makes sense'
@@ -247,7 +247,7 @@ export const agencyPackages: AgencyPackage[] = [
 		name: 'Checkup and repair',
 		bestFor: 'A site that exists but is broken, slow, or missing a contact path.',
 		includes: [
-			'38-point audit and plain-language findings',
+			'Homepage checkup and plain-language findings',
 			'Repair of the highest-priority failures',
 			'Mobile, contact, and metadata cleanup',
 			'A written summary of what changed'
@@ -297,7 +297,7 @@ export const agencyFaqs: AgencyFaq[] = [
 	{
 		question: 'What do I get from the free checkup?',
 		answer:
-			'Your live site goes through 38 automated checks. You get the findings in plain language, ordered by what is costing you customers, plus a clear recommendation on repair versus rebuild. There is no obligation to hire anyone.'
+			'You can run an instant automated report on the public homepage, then send a follow-up if you want a hand review. You get the findings in plain language, ordered by what is costing you customers, plus a clear recommendation on repair versus rebuild. There is no obligation to hire anyone.'
 	},
 	{
 		question: 'How long does the checkup take?',
@@ -312,7 +312,7 @@ export const agencyFaqs: AgencyFaq[] = [
 	{
 		question: 'What does a repair or rebuild cost?',
 		answer:
-			'You get a fixed quote after the checkup. I do not publish a price list because a five-page brochure site and a booking system are not the same job. The quote names the scope and the number before work starts.'
+			'The estimator on the services page gives a rough range from four answers: a new site starts at $1,200, and a repair is typically $900–$1,600. Bookings and payments are quoted separately. The real number comes after I have looked at the site, and it will not go up from that quote.'
 	},
 	{
 		question: 'Can you work with my current site?',

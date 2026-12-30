@@ -1,12 +1,13 @@
 import { dev } from '$app/environment';
+import { isListedAgencyHost, normalizeHost } from './agency-hosts';
 
-const AGENCY_HOSTNAMES = new Set(['webrehabstl.com', 'www.webrehabstl.com']);
-
-export const AGENCY_HOST_LIST: string[] = ['webrehabstl.com', 'www.webrehabstl.com'];
-
-export function normalizeHost(hostname: string): string {
-  return hostname.toLowerCase().replace(/\.+$/, '');
-}
+export {
+  AGENCY_CANONICAL_ORIGIN,
+  AGENCY_HOST_LIST,
+  agencyAliasRedirectUrl,
+  isAgencyAliasHost,
+  normalizeHost
+} from './agency-hosts';
 
 /**
  * The agency landing lives on the owned marketing host. Every other host in
@@ -15,7 +16,7 @@ export function normalizeHost(hostname: string): string {
  * be developed and smoke-tested without touching DNS.
  */
 export function isAgencyHost(hostname: string): boolean {
+  if (isListedAgencyHost(hostname)) return true;
   const normalized = normalizeHost(hostname);
-  if (AGENCY_HOSTNAMES.has(normalized)) return true;
   return dev && (normalized === 'localhost' || normalized === '127.0.0.1');
 }

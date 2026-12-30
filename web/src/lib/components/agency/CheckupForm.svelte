@@ -1,7 +1,24 @@
 <script lang="ts">
   import styles from './CheckupForm.module.css';
 
-  type Status = 'idle' | 'submitting' | 'success' | 'error' | 'unavailable';
+  type Status = 'idle' | 'scanning' | 'scanned' | 'submitting' | 'success' | 'error' | 'unavailable';
+
+  interface ScanFinding {
+    code: string;
+    label: string;
+    detail: string;
+    quote: string;
+  }
+
+  interface ScanResult {
+    url: string;
+    title: string;
+    reachable: boolean;
+    health: number;
+    summary: string;
+    findings: ScanFinding[];
+    note: string;
+  }
 
   let status = $state<Status>('idle');
   let message = $state('');
@@ -11,8 +28,9 @@
   let website = $state('');
   let notes = $state('');
   let company = $state('');
+  let scan = $state<ScanResult | null>(null);
 
-  const isSubmitting = $derived(status === 'submitting');
+  const isBusy = $derived(status === 'submitting' || status === 'scanning');
 
   function reset(): void {
     status = 'idle';
@@ -22,6 +40,44 @@
     email = '';
     website = '';
     notes = '';
+    scan = null;
+  }
+
+  async function runScan(): Promise<void> {
+    if (!website.trim()) {
+      status = 'error';
+      message = 'Please enter the website address to check.';
+      return;
+    }
+
+    status = 'scanning';
+    message = '';
+    scan = null;
+
+    try {
+      const response = await fetch('/api/checkup/scan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ website, company })
+      });
+      const body = (await response.json().catch(() => null)) as
+        | (ScanResult & { error?: string })
+        | { error?: string }
+        | null;
+
+      if (!response.ok) {
+        status = 'error';
+        message = body && 'error' in body && body.error ? body.error : 'The instant check could not finish.';
+        return;
+      }
+
+      scan = body as ScanResult;
+      status = 'scanned';
+    } catch (error) {
+      console.error('Instant checkup failed', error);
+      status = 'error';
+      message = 'The instant check could not finish. Please try again.';
+    }
   }
 
   async function handleSubmit(event: SubmitEvent): Promise<void> {
@@ -82,7 +138,7 @@
 {#if status === 'success'}
   <div class={styles.state} role="status">
     <p class={styles.stateEyebrow}>Request received</p>
-    <h3>Checkup requested for {website ?? 'your site'}.</h3>
+    <h3>Follow-up requested for {website || 'your site'}.</h3>
     <p>{message}</p>
     <p>
       Need a reply quickly? Email
@@ -93,6 +149,48 @@
   </div>
 {:else}
   <form class={styles.form} onsubmit={handleSubmit}>
+    <div class={styles.field}>
+      <label for="checkup-website">Your website address *</label>
+      <input
+        id="checkup-website"
+        name="website"
+        type="text"
+        required
+        placeholder="yourbusiness.com"
+        bind:value={website}
+      />
+    </div>
+
+    <div class={styles.scanRow}>
+      <button class={styles.scan} type="button" onclick={runScan} disabled={isBusy}>
+        {status === 'scanning' ? 'Checking the homepage…' : 'Run the instant report'}
+      </button>
+      <p class={styles.scanNote}>Automated first look. No email required.</p>
+    </div>
+
+    {#if scan}
+      <section class={styles.report} aria-live="polite">
+        <p class={styles.stateEyebrow}>Instant report</p>
+        <h3>{scan.title || scan.url}</h3>
+        <p>{scan.summary}</p>
+        {#if scan.findings.length}
+          <ol class={styles.findings}>
+            {#each scan.findings as finding (finding.code + finding.label)}
+              <li>
+                <strong>{finding.label}</strong>
+                <span>{finding.quote || finding.detail}</span>
+              </li>
+            {/each}
+          </ol>
+        {:else}
+          <p>No automated homepage findings were recorded.</p>
+        {/if}
+        <p class={styles.scanNote}>{scan.note}</p>
+      </section>
+    {/if}
+
+    <p class={styles.followLead}>Want Jake to review it by hand? Leave a name and email.</p>
+
     <div class={styles.row}>
       <div class={styles.field}>
         <label for="checkup-name">Your name *</label>
@@ -102,18 +200,6 @@
         <label for="checkup-email">Email *</label>
         <input id="checkup-email" name="email" type="email" required autocomplete="email" placeholder="you@yourbusiness.com" bind:value={email} />
       </div>
-    </div>
-
-    <div class={styles.field}>
-      <label for="checkup-website">Your website address *</label>
-      <input
-        id="checkup-website"
-        name="website"
-        type="text"
-        required
-        placeholder="yourbusiness.com — the one that needs rehabbing"
-        bind:value={website}
-      />
     </div>
 
     <div class={styles.field}>
@@ -147,8 +233,8 @@
     {/if}
 
     <div class={styles.actions}>
-      <button class={styles.submit} type="submit" disabled={isSubmitting}>
-        {isSubmitting ? 'Sending…' : 'Request the free checkup'}
+      <button class={styles.submit} type="submit" disabled={isBusy}>
+        {status === 'submitting' ? 'Sending…' : 'Request the follow-up review'}
       </button>
       <p class={styles.privacy}>By submitting, you agree to our <a href="/privacy">privacy notice</a>.</p>
     </div>

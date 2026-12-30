@@ -1,0 +1,166 @@
+.estimator {
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
+  align-items: start;
+}
+
+.form {
+  display: grid;
+  gap: 1rem;
+}
+
+.question {
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  padding: 1rem 0 0;
+  margin: 0;
+}
+
+.question legend {
+  font-weight: 700;
+  display: flex;
+  gap: 0.6em;
+  align-items: baseline;
+  color: var(--color-text);
+}
+
+.num {
+  color: var(--color-accent);
+  font-size: 0.8rem;
+}
+
+.help,
+.tally,
+.muted,
+.caveat,
+.plus {
+  color: var(--color-text-muted);
+}
+
+.help {
+  margin: 0.4rem 0 0;
+  font-size: 0.85rem;
+}
+
+.options {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 0.7rem;
+}
+
+.option {
+  display: flex;
+  gap: 0.7em;
+  align-items: flex-start;
+  padding: 0.7em 0.9em;
+  border: 1px solid var(--color-border);
+  cursor: pointer;
+}
+
+.option:has(input:checked) {
+  border-color: var(--color-accent);
+  background: var(--color-surface);
+}
+
+.tally {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.submit,
+.ghost {
+  display: inline-block;
+  width: fit-content;
+  padding: 0.75rem 1.15rem;
+  font-weight: 700;
+  text-decoration: none;
+  border: 1px solid var(--color-brand);
+}
+
+.submit {
+  background: var(--color-brand);
+  color: var(--color-brand-contrast);
+  cursor: pointer;
+}
+
+.submit:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ghost {
+  background: transparent;
+  color: var(--color-text);
+  border-color: var(--color-border-strong);
+}
+
+.out {
+  border: 1px solid var(--color-border);
+  padding: 1.1rem;
+  background: var(--color-surface);
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--color-accent);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.out h3 {
+  margin: 0.3rem 0 0.4rem;
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin: 1rem 0;
+  padding: 0.8rem 0;
+  border-block: 1px solid var(--color-border);
+}
+
+.figures dt {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted);
+}
+
+.figures dd {
+  margin: 0.3rem 0 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.7rem;
+}
+
+.list li {
+  display: grid;
+  gap: 0.2rem;
+  padding-left: 0.8rem;
+  border-left: 2px solid var(--color-accent);
+}
+
+.list span {
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+}
+
+.caveat {
+  font-size: 0.85rem;
+}
+
+@media (max-width: 900px) {
+  .estimator {
+    grid-template-columns: 1fr;
+  }
+}

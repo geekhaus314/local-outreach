@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <rect width="1200" height="630" fill="#12151c"/>
+  <rect x="36" y="36" width="1128" height="558" fill="none" stroke="#3a342c" stroke-width="2"/>
+  <g transform="translate(84 78) scale(1.15)">
+    <path d="M75.92 39.63A34 34 0 1 1 60.02 13.17" fill="none" stroke="#d7c4a3" stroke-width="5" stroke-linecap="butt"/>
+    <path d="M42 6v8M42 70v8M6 42h8M70 42h8" fill="none" stroke="#d7c4a3" stroke-width="2.4"/>
+    <path d="M16 46h10l4-1 4-16 6 32 5-22 4 7h19" fill="none" stroke="#e8a15a" stroke-width="3.4" stroke-linecap="square" stroke-linejoin="miter"/>
+    <path d="M61.15 25.93 74.94 14.36M65.18 32.63 81.87 25.89" fill="none" stroke="#c45c26" stroke-width="3.2"/>
+    <rect x="13.2" y="43.2" width="5.6" height="5.6" fill="#c45c26"/>
+    <rect x="65.2" y="43.2" width="5.6" height="5.6" fill="#c45c26"/>
+  </g>
+  <text x="210" y="128" fill="#f3efe6" font-family="Georgia, 'Times New Roman', serif" font-size="36" font-weight="700">Web Rehab STL</text>
+  <text x="212" y="162" fill="#e8a15a" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="700" letter-spacing="3">ST. LOUIS · REPAIR STUDIO</text>
+  <text x="84" y="300" fill="#f3efe6" font-family="Georgia, 'Times New Roman', serif" font-size="54" font-weight="700">We’ll tell you what’s wrong</text>
+  <text x="84" y="368" fill="#f3efe6" font-family="Georgia, 'Times New Roman', serif" font-size="54" font-weight="700">with the website — free.</text>
+  <text x="84" y="440" fill="#c9c0b2" font-family="Arial, Helvetica, sans-serif" font-size="24">Instant homepage report. Follow-up review by Jake. Florissant, Missouri.</text>
+  <text x="84" y="530" fill="#e8a15a" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="700">(636) 448-3574  ·  webrehabstl.com</text>
+</svg>

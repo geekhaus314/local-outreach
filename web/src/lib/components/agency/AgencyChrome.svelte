@@ -1,6 +1,12 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
+  import '@fontsource/playfair-display/latin-600.css';
+  import '@fontsource/playfair-display/latin-700.css';
+  import '@fontsource/plus-jakarta-sans/latin-400.css';
+  import '@fontsource/plus-jakarta-sans/latin-600.css';
+  import '@fontsource/plus-jakarta-sans/latin-700.css';
   import styles from './AgencyChrome.module.css';
+  import BrandMark from './BrandMark.svelte';
   import { AGENCY_CONTACT } from '$lib/data/agency-content';
 
   let { children, current = '/' }: { children: Snippet; current?: string } = $props();
@@ -10,6 +16,7 @@
 
   const nav = [
     { href: '/services', label: 'Services' },
+    { href: '/about', label: 'About' },
     { href: '/work', label: 'Work' },
     { href: '/designs', label: 'Designs' },
     { href: '/#checkup', label: 'Free checkup' }
@@ -40,11 +47,7 @@
   <header class={styles.header}>
     <div class={styles.shell}>
       <a class={styles.brand} href="/" aria-label="Web Rehab STL home">
-        <span class={styles.brandMark} aria-hidden="true">WR</span>
-        <span class={styles.brandText}>
-          <span class={styles.brandDescriptor}>St. Louis, Missouri</span>
-          <span class={styles.brandName}>Web Rehab STL</span>
-        </span>
+        <BrandMark />
       </a>
 
       <nav class={styles.nav} aria-label="Primary">
@@ -75,17 +78,19 @@
     <div class={styles.shell}>
       <div class={styles.footerGrid}>
         <div>
-          <p class={styles.footerBrand}>Web Rehab STL</p>
+          <div class={styles.footerBrand}>
+            <BrandMark />
+          </div>
           <p>
-            Website audits, repairs, rebuilds, and local-search setup for St. Louis
-            small businesses. Measured first, fixed second.
+            Website repair studio in Florissant, working across the St. Louis metro.
+            Measure the homepage, then fix what is costing the owner calls.
           </p>
         </div>
         <div>
           <h2>Contact</h2>
           <a href={`tel:${AGENCY_CONTACT.phone}`}>{AGENCY_CONTACT.phoneDisplay}</a>
           <a href={`mailto:${AGENCY_CONTACT.email}`}>{AGENCY_CONTACT.email}</a>
-          <p>Based in {AGENCY_CONTACT.city}, {AGENCY_CONTACT.region}. Working across the metro.</p>
+          <p>Jake Viefhaus · Florissant, Missouri</p>
         </div>
         <div>
           <h2>Explore</h2>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 88 88" role="img" aria-label="Web Rehab STL">
+  <rect width="88" height="88" fill="#12151c"/>
+  <g transform="translate(2 2)">
+    <path d="M75.92 39.63A34 34 0 1 1 60.02 13.17" fill="none" stroke="#d7c4a3" stroke-width="6" stroke-linecap="butt"/>
+    <path d="M16 46h10l4-1 4-16 6 32 5-22 4 7h19" fill="none" stroke="#e8a15a" stroke-width="4" stroke-linecap="square" stroke-linejoin="miter"/>
+    <path d="M61.15 25.93 74.94 14.36M65.18 32.63 81.87 25.89" fill="none" stroke="#c45c26" stroke-width="3.4" stroke-linecap="butt"/>
+  </g>
+</svg>

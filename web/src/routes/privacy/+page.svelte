@@ -84,17 +84,20 @@
         <h1 class={contentStyles.title}>Privacy notice</h1>
         <p class={contentStyles.lede}>
           This notice explains what happens to the details you submit through the
-          free checkup or the design quote form on webrehabstl.com.
+          free checkup, the instant homepage report, or the design quote form on webrehabstl.com.
         </p>
 
         <div class={contentStyles.prose}>
           <h2>What we collect</h2>
           <p>
-            The checkup and quote forms collect your name, email address, the
+            The follow-up checkup and quote forms collect your name, email address, the
             website address you want checked, and anything you write in the
             message field. The quote form also accepts an optional phone number
             and the package you selected. We record the page and campaign
             source you submitted from, and that you agreed to be contacted.
+            The instant homepage report asks only for the website address. That
+            address is fetched so the audit can run. The request is rate-limited
+            with a hashed network address; the report itself is not stored as a lead.
           </p>
 
           <h2>Why we collect it</h2>

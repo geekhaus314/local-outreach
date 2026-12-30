@@ -1,23 +1,23 @@
-/* The agency site owns its palette; tenant previews keep their vertical theme.
-   Both palettes share the same token names so section styles never branch. */
+/* Agency site palette. Tenant previews keep their vertical theme.
+   Paper, ink, and a rust repair-ticket accent — no glass, no glow. */
 .agency {
-  --color-bg: oklch(0.12 0.015 250);
-  --color-bg-alt: oklch(0.15 0.018 250);
-  --color-surface: oklch(0.17 0.02 250);
-  --color-surface-strong: oklch(0.21 0.03 250);
-  --color-border: oklch(0.28 0.02 250);
-  --color-border-strong: oklch(0.38 0.025 250);
-  --color-text: oklch(0.98 0.005 250);
-  --color-text-muted: oklch(0.72 0.015 250);
-  --color-brand: oklch(0.72 0.16 200);
-  --color-brand-contrast: oklch(0.12 0.015 250);
-  --color-accent: oklch(0.68 0.22 42);
-  --color-accent-contrast: oklch(0.1 0.01 250);
-  --color-shadow: 0 24px 60px -32px oklch(0 0 0 / 0.65);
-  --font-display: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-body: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --radius-sm: 2px;
-  --radius-md: 10px;
+  --color-bg: #12151c;
+  --color-bg-alt: #181c24;
+  --color-surface: #1c212b;
+  --color-surface-strong: #242a36;
+  --color-border: #3a342c;
+  --color-border-strong: #5a5146;
+  --color-text: #f3efe6;
+  --color-text-muted: #c9c0b2;
+  --color-brand: #c45c26;
+  --color-brand-contrast: #12151c;
+  --color-accent: #e8a15a;
+  --color-accent-contrast: #12151c;
+  --color-shadow: none;
+  --font-display: "Playfair Display", "Iowan Old Style", Georgia, serif;
+  --font-body: "Plus Jakarta Sans", "Segoe UI", sans-serif;
+  --radius-sm: 0;
+  --radius-md: 0;
 
   min-height: 100vh;
   background: var(--color-bg);
@@ -26,19 +26,38 @@
 }
 
 .agency[data-palette='light'] {
-  --color-bg: oklch(0.97 0.01 85);
-  --color-bg-alt: oklch(0.93 0.012 85);
-  --color-surface: oklch(1 0 0);
-  --color-surface-strong: oklch(0.9 0.015 85);
-  --color-border: oklch(0.82 0.015 85);
-  --color-border-strong: oklch(0.7 0.02 85);
-  --color-text: oklch(0.23 0.02 250);
-  --color-text-muted: oklch(0.47 0.02 250);
-  --color-brand: oklch(0.45 0.11 200);
-  --color-brand-contrast: oklch(0.98 0.005 85);
-  --color-accent: oklch(0.55 0.17 42);
-  --color-accent-contrast: oklch(0.99 0.005 85);
-  --color-shadow: 0 24px 60px -36px oklch(0.3 0.03 250 / 0.35);
+  --color-bg: #f4efe6;
+  --color-bg-alt: #ebe4d6;
+  --color-surface: #fffaf2;
+  --color-surface-strong: #e7dfd0;
+  --color-border: #cfc4b2;
+  --color-border-strong: #9c8f7c;
+  --color-text: #1c1915;
+  --color-text-muted: #5c5348;
+  --color-brand: #9a3f16;
+  --color-brand-contrast: #fffaf2;
+  --color-accent: #8a4b12;
+  --color-accent-contrast: #fffaf2;
+}
+
+.agency :global(h1),
+.agency :global(h2),
+.agency :global(h3),
+.agency :global(h4),
+.agency :global(h5),
+.agency :global(h6) {
+  color: var(--color-text);
+  font-family: var(--font-display);
+}
+
+.agency :global(a) {
+  color: var(--color-accent);
+  border-bottom-color: var(--color-border);
+}
+
+.agency :global(a:hover) {
+  color: var(--color-text);
+  border-bottom-color: var(--color-accent);
 }
 
 .shell {
@@ -54,7 +73,6 @@
   padding: 0.75rem 1rem;
   background: var(--color-brand);
   color: var(--color-brand-contrast);
-  border-radius: var(--radius-sm);
   text-decoration: none;
 }
 
@@ -67,8 +85,7 @@
   top: 0;
   z-index: 40;
   border-bottom: 1px solid var(--color-border);
-  background: color-mix(in srgb, var(--color-bg) 84%, transparent);
-  backdrop-filter: blur(10px);
+  background: var(--color-bg);
 }
 
 .header .shell {
@@ -77,61 +94,28 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem 1rem;
-  padding-block: 0.8rem;
+  padding-block: 0.7rem;
 }
 
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 0.7rem;
   color: inherit;
   text-decoration: none;
+  border-bottom: 0;
 }
 
-.brandMark {
-  display: grid;
-  place-items: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  border: 1px solid var(--color-accent);
-  border-radius: var(--radius-sm);
-  color: var(--color-accent);
-  font-family: var(--font-display);
-  font-size: 0.9rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-}
-
-.brandText {
-  display: grid;
-  gap: 0.05rem;
-}
-
-.brandDescriptor {
-  color: var(--color-text-muted);
-  font-size: 0.6rem;
-  font-weight: 600;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-}
-
-.brandName {
-  font-family: var(--font-display);
-  font-size: 1.1rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  line-height: 1.05;
+.brand:hover {
+  border-bottom: 0;
 }
 
 .nav {
   display: flex;
   flex: 1 1 100%;
   order: 3;
-  gap: 1.2rem;
-  overflow-x: auto;
+  flex-wrap: wrap;
+  gap: 0.65rem 1.1rem;
   padding-block: 0.1rem 0.2rem;
-  scrollbar-width: none;
-  white-space: nowrap;
 }
 
 .nav::-webkit-scrollbar {
@@ -141,8 +125,9 @@
 .nav a {
   color: var(--color-text-muted);
   font-size: 0.88rem;
-  font-weight: 500;
+  font-weight: 600;
   text-decoration: none;
+  border-bottom: 0;
 }
 
 .nav a:hover,
@@ -165,8 +150,9 @@
 .phone {
   color: var(--color-text);
   font-size: 0.9rem;
-  font-weight: 600;
+  font-weight: 700;
   text-decoration: none;
+  border-bottom: 1px solid var(--color-border);
 }
 
 .phone:hover {
@@ -176,12 +162,11 @@
 .palette {
   padding: 0.4rem 0.65rem;
   border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-text-muted);
   font: inherit;
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.04em;
   cursor: pointer;
 }
@@ -216,10 +201,7 @@
 }
 
 .footerBrand {
-  margin: 0 0 0.5rem;
-  font-family: var(--font-display);
-  font-size: 1.15rem;
-  font-weight: 600;
+  margin: 0 0 0.8rem;
 }
 
 .footer p {
@@ -235,6 +217,7 @@
   color: var(--color-text-muted);
   font-size: 0.9rem;
   text-decoration: none;
+  border-bottom: 0;
 }
 
 .footer a:hover {
@@ -277,9 +260,5 @@
 @media (max-width: 520px) {
   .footerGrid {
     grid-template-columns: 1fr;
-  }
-
-  .brandDescriptor {
-    display: none;
   }
 }

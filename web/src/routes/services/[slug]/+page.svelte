@@ -120,7 +120,6 @@
 
   <AgencyChrome current="/services">
     <section class={styles.hero}>
-      <div class={styles.heroGrid} aria-hidden="true"></div>
       <div class={styles.shell}>
         <div class={styles.heroInner}>
           <a class={styles.breadcrumb} href="/services">← All services</a>
@@ -161,7 +160,7 @@
             </ul>
             <h2 style="margin-top: 1.4rem;">Start here</h2>
             <ul>
-              <li><a href="/#checkup">Free 38-point checkup</a></li>
+              <li><a href="/#checkup">Free website checkup</a></li>
               <li><a href={`tel:${AGENCY_CONTACT.phone}`}>{AGENCY_CONTACT.phoneDisplay}</a></li>
               <li><a href={`mailto:${AGENCY_CONTACT.email}`}>{AGENCY_CONTACT.email}</a></li>
             </ul>
