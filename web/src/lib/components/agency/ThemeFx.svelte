@@ -1,29 +1,10 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { applyAgencyTheme, restoreAgencyTheme } from '$lib/stores/agency-theme.svelte';
-
-  let fx = $state<'on' | 'off'>('on');
+  import { restoreAgencyTheme } from '$lib/stores/agency-theme.svelte';
 
   onMount(() => {
     restoreAgencyTheme();
-    try {
-      fx = localStorage.getItem('webrehabstl.themeFx') === 'off' ? 'off' : 'on';
-    } catch {
-      fx = 'on';
-    }
-    document.documentElement.setAttribute('data-theme-fx', fx);
   });
-
-  function toggleFx(): void {
-    fx = fx === 'on' ? 'off' : 'on';
-    document.documentElement.setAttribute('data-theme-fx', fx);
-    try {
-      localStorage.setItem('webrehabstl.themeFx', fx);
-    } catch {
-      /* storage unavailable */
-    }
-    applyAgencyTheme(document.documentElement.getAttribute('data-agency-theme') ?? 'nocturne');
-  }
 </script>
 
 <div class="fx-root" aria-hidden="true">
@@ -56,30 +37,11 @@
   </div>
 </div>
 
-<button class="fx-toggle" type="button" onclick={toggleFx} aria-pressed={fx === 'on'}>
-  FX {fx === 'on' ? 'On' : 'Off'}
-</button>
-
 <style>
   .doodle-layer,
   .lyric-scribble,
   .sticker {
     display: none;
-  }
-
-  .fx-toggle {
-    position: fixed;
-    right: 14px;
-    bottom: 14px;
-    z-index: 81;
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
-    color: var(--color-text);
-    font-family: var(--font-mono);
-    font-size: 0.68rem;
-    font-weight: 600;
-    padding: 0.32rem 0.5rem;
-    cursor: pointer;
   }
 
   :global(html[data-agency-theme='paper'][data-theme-fx='on']) .doodle-layer,
@@ -153,7 +115,7 @@
   .sticker {
     position: fixed;
     right: 18px;
-    top: 92px;
+    top: 176px;
     z-index: 3;
     width: 74px;
     padding: 0.45rem 0.35rem 0.4rem;
@@ -182,11 +144,6 @@
   }
 
   @media (max-width: 760px) {
-    .fx-toggle {
-      position: static;
-      margin: 0.35rem 0.7rem 0.15rem;
-    }
-
     .lyric-scribble,
     .sticker,
     .spiral {

@@ -204,9 +204,9 @@
   .hero-scene {
     position: absolute;
     inset: 0;
-    overflow: hidden;
+    overflow: visible;
     pointer-events: none;
-    opacity: 0.9;
+    opacity: 0.95;
     color: var(--color-accent);
   }
 

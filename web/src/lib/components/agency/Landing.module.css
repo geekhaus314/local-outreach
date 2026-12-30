@@ -8,7 +8,7 @@
 /* Hero — dense split: offer + form */
 .hero {
   position: relative;
-  overflow: hidden;
+  overflow: visible;
   border-bottom: 1px solid var(--color-border);
   padding-block: clamp(1.75rem, 4vw, 2.75rem) clamp(1.5rem, 3.5vw, 2.4rem);
 }
@@ -24,9 +24,8 @@
 
 .heroScene {
   position: relative;
-  min-height: 280px;
-  border: 1px solid var(--color-border);
-  background: color-mix(in srgb, var(--color-surface) 70%, transparent);
+  min-height: 380px;
+  overflow: visible;
 }
 
 .heroCopy {
@@ -107,12 +106,15 @@
 
 .ctaGhost {
   display: inline-block;
+  box-sizing: border-box;
   padding: 0.8rem 1.2rem;
   border: 1px solid var(--color-border-strong, var(--color-border));
+  box-shadow: inset 0 0 0 1px var(--color-border-strong, var(--color-border));
   border-radius: var(--radius-sm);
   color: var(--color-text);
   font-weight: 600;
   text-decoration: none;
+  overflow: visible;
   transition: border-color 160ms ease, color 160ms ease;
 }
 
@@ -321,7 +323,7 @@
   }
 
   .heroScene {
-    min-height: 180px;
+    min-height: 240px;
   }
 
   .headline {

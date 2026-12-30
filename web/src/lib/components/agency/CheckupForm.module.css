@@ -124,6 +124,19 @@
   line-height: 1.45;
 }
 
+.skipReview {
+  width: fit-content;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-accent);
+  font: inherit;
+  font-size: 0.88rem;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  cursor: pointer;
+}
+
 .report {
   display: grid;
   gap: 0.55rem;

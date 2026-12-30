@@ -116,7 +116,9 @@ test('paper theme keeps Jake\'s lyric quotes, doodles, and original sticker', ()
   assert.match(fx, /VOLT/);
 });
 
-test('follow-up fields stay collapsed until the instant report returns', () => {
-  assert.match(checkup, /\{#if scan\}/);
+test('follow-up fields open after a scan result, a failed scan, or a skip', () => {
+  assert.match(checkup, /showFollowUp/);
+  assert.match(checkup, /followUpOpen = true/);
+  assert.match(checkup, /Skip to the hand review/);
   assert.match(checkup, /Request the follow-up review/);
 });
