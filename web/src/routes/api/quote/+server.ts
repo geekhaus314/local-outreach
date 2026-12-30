@@ -2,7 +2,7 @@ import { json } from '@sveltejs/kit';
 import { env } from '$env/dynamic/private';
 import { getDatabase, recordBooking } from '$lib/server/db';
 import { readLeadEmailConfig, sendLeadEmail } from '$lib/server/leadEmail';
-import { createRateLimiter } from '$lib/server/rateLimit';
+import { createRateLimiter, hitPersistentRateLimit } from '$lib/server/rateLimit';
 import type { RequestHandler } from './$types';
 
 export const prerender = false;
@@ -10,7 +10,7 @@ export const prerender = false;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const QUOTE_TO = 'hello@webrehabstl.com';
 
-const rateLimited = createRateLimiter({ windowMs: 60 * 60 * 1000, limit: 5 });
+const fallbackLimit = createRateLimiter({ windowMs: 60 * 60 * 1000, limit: 5 });
 
 export const POST: RequestHandler = async ({ request, platform, getClientAddress }) => {
   let body: unknown;
@@ -38,7 +38,14 @@ export const POST: RequestHandler = async ({ request, platform, getClientAddress
   const consent = input.consent === true;
   const honeypot = text(input.company, 120);
 
-  if (rateLimited(getClientAddress())) {
+  const limited = await hitPersistentRateLimit(
+    getDatabase(platform),
+    'quote',
+    getClientAddress(),
+    { windowMs: 60 * 60 * 1000, limit: 5 },
+    fallbackLimit
+  );
+  if (limited) {
     return json(
       { error: 'Too many quote requests from this address. Email hello@webrehabstl.com instead.' },
       { status: 429 }

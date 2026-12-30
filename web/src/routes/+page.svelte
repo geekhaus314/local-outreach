@@ -31,7 +31,7 @@
       content="Send your site. Get a plain report. Fix it with us or keep the findings. Built for owners, not tech recruiters."
     />
     <meta property="og:url" content={`${AGENCY_CONTACT.url}/`} />
-    <meta property="og:image" content={`${AGENCY_CONTACT.url}/og.png`} />
+    <meta property="og:image" content={`${AGENCY_CONTACT.url}/brand/og.png`} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:type" content="image/png" />
@@ -41,7 +41,7 @@
       name="twitter:description"
       content="Free website checkup for St. Louis contractors and small businesses."
     />
-    <meta name="twitter:image" content={`${AGENCY_CONTACT.url}/og.png`} />
+    <meta name="twitter:image" content={`${AGENCY_CONTACT.url}/brand/og.png`} />
     <meta name="geo.region" content="US-MO" />
     <meta name="geo.placename" content="St. Louis" />
     <script type="application/ld+json">

@@ -91,6 +91,71 @@
   gap: 1rem;
 }
 
+.scanRow {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.scan {
+  padding: 0.75rem 1.1rem;
+  background: transparent;
+  color: var(--color-text);
+  border: 1px solid var(--color-border-strong, var(--color-border));
+  font-weight: 700;
+  cursor: pointer;
+  width: fit-content;
+}
+
+.scan:hover:not(:disabled) {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.scan:disabled {
+  opacity: 0.65;
+  cursor: progress;
+}
+
+.scanNote,
+.followLead {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.report {
+  display: grid;
+  gap: 0.55rem;
+  padding: 1rem 0 0.2rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.report h3 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.findings {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.7rem;
+}
+
+.findings li {
+  display: grid;
+  gap: 0.2rem;
+  padding-left: 0.75rem;
+  border-left: 2px solid var(--color-accent);
+}
+
+.findings span {
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+}
+
 .submit {
   padding: 0.9rem 1.6rem;
   background: var(--color-brand);

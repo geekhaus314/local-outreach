@@ -1,5 +1,6 @@
 <script lang="ts">
   import AgencyChrome from '$lib/components/agency/AgencyChrome.svelte';
+  import ProjectEstimator from '$lib/components/agency/ProjectEstimator.svelte';
   import styles from '$lib/components/agency/AgencyContent.module.css';
   import { AGENCY_CONTACT, agencyJsonLd, agencyServices } from '$lib/data/agency-content';
 </script>
@@ -19,6 +20,7 @@
     content="Audit, repair, rebuild, local search, booking, and custom apps for St. Louis businesses."
   />
   <meta property="og:url" content={`${AGENCY_CONTACT.url}/services`} />
+  <meta property="og:image" content={`${AGENCY_CONTACT.url}/brand/og.png`} />
   <script type="application/ld+json">
     {JSON.stringify(agencyJsonLd())}
   </script>
@@ -26,7 +28,6 @@
 
 <AgencyChrome current="/services">
   <section class={styles.hero}>
-    <div class={styles.heroGrid} aria-hidden="true"></div>
     <div class={styles.shell}>
       <div class={styles.heroInner}>
         <p class={styles.eyebrow}>Services</p>
@@ -48,22 +49,41 @@
 
   <section class={styles.section}>
     <div class={styles.shell}>
-      <div class={styles.grid2}>
-        {#each agencyServices as service (service.slug)}
-          <a class={`${styles.card} ${styles.cardLink}`} href={`/services/${service.slug}`}>
-            <p class={styles.cardLabel}>{service.shortName}</p>
-            <h2 class={styles.cardTitle}>{service.name}</h2>
-            <p class={styles.cardText}>{service.summary}</p>
-            <p class={styles.cardText}><strong>Who it is for:</strong> {service.audience}</p>
-            <div class={styles.cardSpacer}></div>
-            <p class={styles.cardFoot}>Read the details →</p>
-          </a>
+      <ol class={styles.serviceRows}>
+        {#each agencyServices as service, index (service.slug)}
+          <li>
+            <span class={styles.serviceNum}>{String(index + 1).padStart(2, '0')}</span>
+            <div>
+              <p class={styles.cardLabel}>{service.shortName}</p>
+              <h2 class={styles.cardTitle}><a href={`/services/${service.slug}`}>{service.name}</a></h2>
+              <p class={styles.cardText}>{service.summary}</p>
+              <p class={styles.cardText}><strong>Who it is for:</strong> {service.audience}</p>
+            </div>
+          </li>
         {/each}
-      </div>
+      </ol>
     </div>
   </section>
 
-  <section class={`${styles.section} ${styles.sectionAlt}`}>
+  <section class={`${styles.section} ${styles.sectionAlt}`} id="estimate">
+    <div class={styles.shell}>
+      <h2 class={styles.sectionTitle}>Four questions and I will tell you roughly where you land.</h2>
+      <p class={styles.sectionNote}>
+        No email, no phone number, nothing saved. It just tells you roughly what this costs.
+        A new site starts at $1,200. Repairing one that already exists is typically $900–$1,600.
+        Bookings, accounts, quotes and payments are quoted separately.
+      </p>
+      <div class={styles.estimatorWrap}>
+        <ProjectEstimator />
+      </div>
+      <p class={styles.sectionNote}>
+        The estimate is for the work, not for made-up revenue, traffic or conversions.
+        The real number comes after I have looked at your site.
+      </p>
+    </div>
+  </section>
+
+  <section class={styles.section}>
     <div class={styles.shell}>
       <div class={styles.contactBand}>
         <div>

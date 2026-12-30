@@ -1,12 +1,18 @@
 import { dev } from '$app/environment';
 import type { Handle } from '@sveltejs/kit';
 import { DEFAULT_THEME, THEME_COOKIE, resolveTheme, themes } from '$lib/data/themes';
+import { agencyAliasRedirectUrl, isAgencyHost } from '$lib/data/agency';
 import { resolveTenant } from '$lib/server/prospects';
 import { SESSION_COOKIE, resolveSession } from '$lib/server/auth';
 
 const INSECURE_BINDING = 'DB is not bound. Run: npm run db:migrate:local';
 
 export const handle: Handle = async ({ event, resolve }) => {
+  const aliasTarget = agencyAliasRedirectUrl(event.url);
+  if (aliasTarget) {
+    return Response.redirect(aliasTarget, 301);
+  }
+
   const tenant = await resolveTenant(event.url, event.platform);
   const cookieTheme = resolveTheme(event.cookies.get(THEME_COOKIE));
   const theme = tenant?.theme ?? cookieTheme;
@@ -29,11 +35,19 @@ export const handle: Handle = async ({ event, resolve }) => {
   event.locals.theme = theme;
   event.locals.themeColor = themeColor;
 
+  const agency = !tenant && isAgencyHost(event.url.hostname);
   const response = await resolve(event, {
-    transformPageChunk: ({ html }) =>
-      html
-        .replaceAll('%slag.theme%', theme)
-        .replaceAll('%slag.themeColor%', themeColor)
+    transformPageChunk: ({ html }) => {
+      let next = html.replaceAll('%slag.theme%', theme).replaceAll('%slag.themeColor%', themeColor);
+      if (agency) {
+        next = next.replace(
+          'href="%sveltekit.assets%/favicon.svg"',
+          'href="%sveltekit.assets%/brand/favicon.svg"'
+        );
+        next = next.replace('href="/favicon.svg"', 'href="/brand/favicon.svg"');
+      }
+      return next;
+    }
   });
 
   response.headers.set('X-Content-Type-Options', 'nosniff');

@@ -274,12 +274,15 @@ preview mockups. Host routing works like this:
 
 - `webrehabstl.com` / `www.webrehabstl.com` → the agency landing (`/` renders
   `web/src/lib/components/agency/Landing.svelte`).
+- `webrehabstl.info` / `www.webrehabstl.info` → 301 to `https://webrehabstl.com`
+  with the same path and query. Tenant preview hosts and `/admin` on other
+  hosts are unchanged.
 - Any explicitly configured tenant hostname → that prospect's preview site.
 - Any other host → `/admin` (the console login), as before.
 - In `vite dev` on `localhost`, the landing renders locally for development.
 
 <!-- slag-disable-next-line claim-without-implementation -- the `resend` SDK is installed and used in web/src/routes/api/checkup/+server.ts; the auditor only scans the root package.json -->
-Landing checkup requests POST to `/api/checkup`, which validates input and stores the request in the `bookings` table (`business_slug = 'site-checkup'`, visible in the admin console).
+The landing can run an instant homepage report at `POST /api/checkup/scan`. That path validates the URL, refuses private targets, rate-limits in D1, and returns findings from `web/src/lib/server/audit.ts`. Follow-up review requests still POST to `/api/checkup`, which validates input and stores the request in the `bookings` table (`business_slug = 'site-checkup'`, visible in the admin console).
 
 <!-- slag-disable-next-line claim-without-implementation -- same reason: resend SDK lives in web/package.json -->
 Email notification goes to `hello@webrehabstl.com` through the official Resend SDK (`resend` in `web/package.json`):
@@ -290,9 +293,8 @@ Email notification goes to `hello@webrehabstl.com` through the official Resend S
 - `BOOKING_FROM_EMAIL` — the verified Resend sender, reused as the From address
 
 If either is missing the endpoint answers `503` with a visible message instead
-of silently dropping the lead. Landing copy makes only claims the audit tool
-actually checks (mirrors "What the auditor checks" above): no prices and no
-testimonials.
+of silently dropping the lead. Landing copy makes only claims the audit tool actually checks. The services
+estimator reuses the Astro studio prices. No testimonials.
 
 ---
 
@@ -304,9 +306,10 @@ couldn't get a callback. Fabricated evidence is not a sales tactic, it is a
 liability: a prospect will ask you to prove it and the deal dies. The generator
 here will not emit a claim that isn't backed by a field in the CSV.
 
-`scraper/providers/google_places.py` exposes `reviews_summary()`, which pulls real
-recent review text. If you want "a customer said they couldn't find you"
-evidence, that is the legitimate way to get it.
+Public agency pages now include `/about` (Jake, Florissant, service area) and
+the project estimator on `/services`. Estimator prices are the ones already
+published on the Astro studio site: `$1,200` fixed for a new site and
+`$900–$1,600` for a repair.
 
 ---
 

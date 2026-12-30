@@ -2,17 +2,17 @@ import { json } from '@sveltejs/kit';
 import { env } from '$env/dynamic/private';
 import { getDatabase, recordBooking } from '$lib/server/db';
 import { readLeadEmailConfig, sendLeadEmail } from '$lib/server/leadEmail';
-import { createRateLimiter } from '$lib/server/rateLimit';
+import { createRateLimiter, hitPersistentRateLimit } from '$lib/server/rateLimit';
+import { parsePublicHttpUrl } from '$lib/server/urlSafety';
 import type { RequestHandler } from './$types';
 
 export const prerender = false;
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const CHECKUP_WEBSITE_MAX = 200;
 const CHECKUP_MESSAGE_MAX = 2000;
 const CHECKUP_TO = 'hello@webrehabstl.com';
 
-const rateLimited = createRateLimiter({ windowMs: 60 * 60 * 1000, limit: 5 });
+const fallbackLimit = createRateLimiter({ windowMs: 60 * 60 * 1000, limit: 5 });
 
 export const POST: RequestHandler = async ({ request, platform, getClientAddress }) => {
   let body: unknown;
@@ -32,21 +32,28 @@ export const POST: RequestHandler = async ({ request, platform, getClientAddress
 
   const name = text(input.name, 120);
   const email = text(input.email, 200);
-  const website = text(input.website, CHECKUP_WEBSITE_MAX);
+  const websiteRaw = text(input.website, 500);
   const message = text(input.message, CHECKUP_MESSAGE_MAX);
   const source = text(input.source, 80);
   const page = text(input.page, 300);
   const consent = input.consent === true;
   const honeypot = text(input.company, 120);
 
-  if (rateLimited(getClientAddress())) {
+  const limited = await hitPersistentRateLimit(
+    getDatabase(platform),
+    'checkup',
+    getClientAddress(),
+    { windowMs: 60 * 60 * 1000, limit: 5 },
+    fallbackLimit
+  );
+  if (limited) {
     return json(
       { error: 'Too many checkup requests from this address. Email hello@webrehabstl.com instead.' },
       { status: 429 }
     );
   }
 
-  if (!name || !email || !website) {
+  if (!name || !email || !websiteRaw) {
     return json(
       { error: 'Please add your name, email, and the website address to check.' },
       { status: 400 }
@@ -56,6 +63,12 @@ export const POST: RequestHandler = async ({ request, platform, getClientAddress
   if (!EMAIL_PATTERN.test(email)) {
     return json({ error: 'Please enter a valid email address.' }, { status: 400 });
   }
+
+  const parsed = parsePublicHttpUrl(websiteRaw);
+  if (!parsed.ok) {
+    return json({ error: parsed.error }, { status: 400 });
+  }
+  const website = parsed.href;
 
   if (!consent) {
     return json(

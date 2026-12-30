@@ -626,6 +626,24 @@ export async function auditWebsite(
   result.finalUrl = response.url || url;
   result.status = response.status;
 
+  try {
+    const finalHost = new URL(result.finalUrl).hostname;
+    if (!isPublicHostname(finalHost)) {
+      result.error = 'refused to follow a redirect to a private or internal address';
+      result.needsRehab = false;
+      result.health = 50;
+      result.findings.push(
+        finding('REFUSED', 'Address is not public', 0, `Refused to follow redirect to ${finalHost}`, '')
+      );
+      return result;
+    }
+  } catch {
+    result.error = 'redirect target was not a valid URL';
+    result.health = 0;
+    result.needsRehab = true;
+    return result;
+  }
+
   if (!response.ok) {
     result.health = 0;
     result.needsRehab = true;
@@ -647,6 +665,15 @@ export async function auditWebsite(
   }
 
   const html = await response.text();
+  if (html.length > 2_000_000) {
+    result.error = 'response body exceeded 2MB';
+    result.health = 0;
+    result.needsRehab = true;
+    result.findings.push(
+      finding('DEAD_SITE', 'Website is down or unreachable', 95, 'Homepage response was too large to audit safely', '')
+    );
+    return result;
+  }
   const low = html.toLowerCase();
   result.reachable = true;
   result.evidence.size_bytes = html.length;

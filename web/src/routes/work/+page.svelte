@@ -26,7 +26,6 @@
 
 <AgencyChrome current="/work">
   <section class={styles.hero}>
-    <div class={styles.heroGrid} aria-hidden="true"></div>
     <div class={styles.shell}>
       <div class={styles.heroInner}>
         <p class={styles.eyebrow}>Selected work</p>

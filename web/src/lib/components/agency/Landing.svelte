@@ -3,7 +3,6 @@
   import contentStyles from './AgencyContent.module.css';
   import AgencyChrome from './AgencyChrome.svelte';
   import CheckupForm from './CheckupForm.svelte';
-  import Ticker from './Ticker.svelte';
   import { reveal } from './reveal';
   import {
     AGENCY_CONTACT,
@@ -152,7 +151,6 @@
 
 <AgencyChrome current="/">
   <section class={styles.hero}>
-    <div class={styles.heroGrid} aria-hidden="true"></div>
     <div class={`${styles.shell} ${styles.heroSplit}`}>
       <div class={styles.heroCopy}>
         <p class={styles.brandSignal} use:reveal>
@@ -172,14 +170,12 @@
         <div class={styles.formCard}>
           <p class={styles.formEyebrow}>Free website checkup</p>
           <h2 class={styles.formTitle}>Send your site</h2>
-          <p class={styles.formNote}>Takes about a minute. Report in plain language.</p>
+          <p class={styles.formNote}>Instant homepage report, then an optional hand review.</p>
           <CheckupForm />
         </div>
       </div>
     </div>
   </section>
-
-  <Ticker />
 
   <section class={styles.workStrip}>
     <div class={styles.shell}>
@@ -302,7 +298,7 @@
             answers the phone.
           </p>
           <div class={contentStyles.actions}>
-            <a class={contentStyles.buttonGhost} href="/work">See the work</a>
+            <a class={contentStyles.buttonGhost} href="/about">About Jake</a>
             <a class={contentStyles.buttonGhost} href="/services">See the services</a>
           </div>
         </div>

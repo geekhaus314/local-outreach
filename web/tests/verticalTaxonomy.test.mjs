@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { matchVerticalText, isVerticalId } from '../src/lib/verticals/taxonomy.ts';
@@ -22,7 +22,12 @@ test('declares exactly one id per vertical and no duplicates', () => {
   assert.ok(VERTICAL_IDS.includes('general'));
 });
 
-test('every raw industry in the lead list maps to a declared vertical', () => {
+test('every raw industry in the lead list maps to a declared vertical', (t) => {
+  const csvPath = new URL('../../leads.csv', import.meta.url);
+  if (!existsSync(csvPath)) {
+    t.skip('leads.csv is gitignored and is not present in this checkout');
+    return;
+  }
   const industries = [...new Set(readIndustries())];
   const unmapped = industries.filter((industry) => !isVerticalId(matchVerticalText(industry)));
   assert.deepEqual(unmapped, []);
