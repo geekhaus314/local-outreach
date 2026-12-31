@@ -183,19 +183,14 @@ const PRESENCE_FILES: Array<{ path: string; label: string; quote: string }> = [
   {
     path: 'robots.txt',
     label: 'No robots.txt',
-    quote: 'Your site has no robots.txt, so you have no say in what search engines are allowed to crawl.'
+    quote:
+      'Your site has no robots.txt. Search engines can still crawl the site, but there are no published rules for what they may fetch.'
   },
   {
     path: 'sitemap.xml',
     label: 'No sitemap.xml',
     quote:
-      "There's no sitemap on your site, which is the file search engines use to find pages like your service areas."
-  },
-  {
-    path: 'ads.txt',
-    label: 'No ads.txt',
-    quote:
-      'There is no ads.txt on your site. If you ever run Google call ads or lead-gen campaigns, Google requires you to declare yourself there and will suspend the account for it.'
+      "There's no sitemap on your site. Search engines can follow links, but a sitemap is the file that lists pages such as your service areas."
   },
   {
     path: '.well-known/security.txt',
@@ -207,7 +202,7 @@ const PRESENCE_FILES: Array<{ path: string; label: string; quote: string }> = [
     path: 'llms.txt',
     label: 'No llms.txt',
     quote:
-      'Your site has no llms.txt, the file that tells AI assistants what you do and which pages to quote. Almost nobody has one yet.'
+      'Your site has no llms.txt. That file is an emerging convention some tools use to learn what a site covers. Almost nobody has one yet.'
   }
 ];
 
@@ -237,7 +232,7 @@ const META_CHECKS: Array<{ key: string; pattern: RegExp; label: string; quote: s
     pattern: /application\/ld\+json/i,
     label: 'No structured data',
     quote:
-      "Your site has no structured data, so Google can't show your hours, service area or rating in search results."
+      'Your site has no structured data, so search engines have less explicit markup for details such as hours, service area, or reviews.'
   }
 ];
 
@@ -458,6 +453,15 @@ function finding(code: string, label: string, penalty: number, detail: string, q
   return { code, label, penalty, detail, quote };
 }
 
+function markerList(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+}
+
+/** Matches the LEGACY_STACK finding: old markers present, and no modern ones. */
+export function hasDetectedLegacyStack(evidence: Record<string, unknown>): boolean {
+  return markerList(evidence.legacy_stack).length > 0 && markerList(evidence.modern_stack).length === 0;
+}
+
 export function auditSummaryLine(result: AuditResult): string {
   if (!result.reachable) return `UNREACHABLE (${result.error ?? 'no response'})`;
   const bits: string[] = [];
@@ -466,7 +470,7 @@ export function auditSummaryLine(result: AuditResult): string {
   if (result.evidence.no_viewport) bits.push('no mobile layout');
   if (result.evidence.no_contact_form && result.evidence.has_phone) bits.push('phone-only, no booking form');
   if (result.evidence.stale_copyright_year) bits.push(`copyright ${String(result.evidence.stale_copyright_year)}`);
-  if (result.evidence.legacy_stack) bits.push('legacy stack');
+  if (hasDetectedLegacyStack(result.evidence)) bits.push('legacy stack');
   if (bits.length > 0) return bits.join(', ');
   const top = [...result.findings].sort((a, b) => b.penalty - a.penalty).slice(0, 3);
   if (result.needsRehab && top.length > 0) return top.map((item) => item.label.toLowerCase()).join(', ');
@@ -753,7 +757,7 @@ export async function auditWebsite(
 
   if (!title) {
     result.findings.push(
-      finding('NO_TITLE', 'No page title', 30, '<title> missing or empty', "Your homepage has no title text, so Google can't tell what the page is about.")
+      finding('NO_TITLE', 'No page title', 30, '<title> missing or empty', 'Your homepage has no title text, so search results have no declared page title to display.')
     );
   } else if (title.length < 15) {
     result.findings.push(
@@ -763,7 +767,7 @@ export async function auditWebsite(
 
   if (!description) {
     result.findings.push(
-      finding('NO_META_DESC', 'No meta description', 15, 'No <meta name=description>', 'Your site has no meta description, so Google invents the text it shows under your listing in search results.')
+      finding('NO_META_DESC', 'No meta description', 15, 'No <meta name=description>', 'Your site has no meta description, so Google may write its own snippet from the page instead of using text you chose.')
     );
   } else if (description.length < 50) {
     result.findings.push(
@@ -807,14 +811,14 @@ export async function auditWebsite(
 
   if (legacy.length > 0 && modern.length === 0) {
     result.findings.push(
-      finding('LEGACY_STACK', 'Outdated web technology', 35, `Legacy markers: ${legacy.slice(0, 3).join(', ')}`, `Your site is built on very old web technology (${legacy.slice(0, 2).join(', ')}), which is why it's slow and hard to update.`)
+      finding('LEGACY_STACK', 'Outdated web technology', 35, `Legacy markers: ${legacy.slice(0, 3).join(', ')}`, `Your homepage includes older web technology markers (${legacy.slice(0, 2).join(', ')}).`)
     );
   }
 
   if (result.loadMs !== null && result.loadMs > 3000) {
     const penalty = result.loadMs > 5000 ? 40 : 20;
     result.findings.push(
-      finding('SLOW', 'Slow load time', penalty, `Time to first byte ${result.loadMs}ms`, `Your site took ${(result.loadMs / 1000).toFixed(1)}s to respond. Most people leave a page that slow in under 3 seconds.`)
+      finding('SLOW', 'Slow load time', penalty, `Homepage responded in ${result.loadMs}ms`, `Your site took ${(result.loadMs / 1000).toFixed(1)}s to start responding.`)
     );
   }
 
@@ -836,7 +840,7 @@ export async function auditWebsite(
     );
   } else if (hasPhone && !hasForm && !hasBooking) {
     result.findings.push(
-      finding('NO_BOOKING', 'Phone-only, cannot book or request online', 50, 'Has tel: but no form and no booking', "Your site is a phone call. There's no form or booking button, so anyone who wants to request a job after hours has nothing to click and just bounces.")
+      finding('NO_BOOKING', 'Phone-only, cannot book or request online', 50, 'Has tel: but no form and no booking', "Your site is a phone call. There's no form or booking button, so anyone who wants to request a job after hours has nothing to click.")
     );
   } else if (hasForm && !hasBooking) {
     result.findings.push(
@@ -873,7 +877,7 @@ export async function auditWebsite(
 
   if (textLength < 200 && !result.isParked) {
     result.findings.push(
-      finding('THIN_CONTENT', 'Almost no content', 30, `Only ~${textLength} characters of visible text`, "Your homepage is essentially empty -- there isn't enough text on it for Google to rank you for anything.")
+      finding('THIN_CONTENT', 'Almost no content', 30, `Only ~${textLength} characters of visible text`, 'Your homepage has very little visible text, which gives search engines less content to work with.')
     );
   }
 
@@ -888,7 +892,7 @@ export async function auditWebsite(
     result.evidence.mixed_content_count = httpLinks;
     if (httpLinks >= 5) {
       result.findings.push(
-        finding('MIXED_CONTENT', 'Insecure assets', 20, `${httpLinks} http:// asset references`, `Your site loads ${httpLinks} images or scripts over unencrypted http, which browsers flag as insecure.`)
+        finding('MIXED_CONTENT', 'Insecure assets', 20, `${httpLinks} http:// asset references`, `Your site loads ${httpLinks} images or scripts over unencrypted http.`)
       );
     }
   }
@@ -903,12 +907,12 @@ export async function auditWebsite(
   result.evidence.has_analytics = hasAnalytics;
   if (!hasAnalytics) {
     result.findings.push(
-      finding('NO_ANALYTICS', 'No analytics installed', 12, 'No GA/GTM/Clarity/Hotjar markers found', "Your site has no analytics installed, so you have no idea how many people are actually looking at it.")
+      finding('NO_ANALYTICS', 'No analytics installed', 12, 'No GA/GTM/Clarity/Hotjar markers found', 'This scan found no common analytics tags on the homepage.')
     );
   }
   if (modern.length === 0 && legacy.length === 0 && !hasAnalytics) {
     result.findings.push(
-      finding('BARE_BONES', 'No analytics and no modern tooling', 10, 'No analytics, no known framework, no legacy markers either', "There's no analytics on your site, so you can't see how many people visit or where they click.")
+      finding('BARE_BONES', 'No analytics and no modern tooling', 10, 'No analytics, no known framework, no legacy markers either', 'This scan found no common analytics tags and no recognized modern framework markers on the homepage.')
     );
   }
 
@@ -931,7 +935,7 @@ export async function auditWebsite(
   result.evidence.has_reviews_widget = hasReviewsWidget;
   if (!hasReviewsWidget && modern.length === 0) {
     result.findings.push(
-      finding('NO_PROOF', 'No reviews or trust signals on site', 20, 'No review widget or trust badge detected', 'Your site shows no Google reviews or trust badges, so visitors get no reassurance before they call you.')
+      finding('NO_PROOF', 'No reviews or trust signals on site', 20, 'No review widget or trust badge detected', 'This scan found no review widget or trust badge on the homepage.')
     );
   }
 

@@ -224,7 +224,12 @@ class AuditResult:
             bits.append("phone-only, no booking form")
         if self.evidence.get("stale_copyright_years"):
             bits.append(f"copyright {self.evidence['stale_copyright_years']}")
-        if self.evidence.get("legacy_stack"):
+        # Empty lists are already falsy in Python, unlike JavaScript arrays.
+        # Still require actual markers, and match LEGACY_STACK: old markers
+        # with no modern ones.
+        legacy = self.evidence.get("legacy_stack") or []
+        modern = self.evidence.get("modern_stack") or []
+        if legacy and not modern:
             bits.append("legacy stack")
         if not bits:
             # Penalty-based findings that the bit-list above does not describe
@@ -450,8 +455,8 @@ def audit_url(url: str, business_name: str = "") -> AuditResult:
     if not title:
         res.findings.append(
             Finding("NO_TITLE", "No page title", 30, "<title> missing or empty",
-                    "Your homepage has no title text, so Google can't tell what "
-                    "the page is about.")
+                    "Your homepage has no title text, so search results have no "
+                    "declared page title to display.")
         )
     elif len(title) < 15:
         res.findings.append(
@@ -464,8 +469,8 @@ def audit_url(url: str, business_name: str = "") -> AuditResult:
         res.findings.append(
             Finding("NO_META_DESC", "No meta description", 15,
                     "No <meta name=description>",
-                    "Your site has no meta description, so Google invents the text "
-                    "it shows under your listing in search results.")
+                    "Your site has no meta description, so Google may write its "
+                    "own snippet from the page instead of using text you chose.")
         )
     elif len(desc) < 50:
         res.findings.append(
@@ -528,18 +533,16 @@ def audit_url(url: str, business_name: str = "") -> AuditResult:
         res.findings.append(
             Finding("LEGACY_STACK", "Outdated web technology", 35,
                     f"Legacy markers: {', '.join(legacy[:3])}",
-                    "Your site is built on very old web technology "
-                    f"({', '.join(legacy[:2])}), which is why it's slow and hard to "
-                    "update.")
+                    "Your homepage includes older web technology markers "
+                    f"({', '.join(legacy[:2])}).")
         )
 
     if res.load_ms and res.load_ms > 3000:
         sev = 40 if res.load_ms > 5000 else 20
         res.findings.append(
             Finding("SLOW", "Slow load time", sev,
-                    f"Time to first byte {res.load_ms}ms",
-                    f"Your site took {res.load_ms / 1000:.1f}s to respond. Most "
-                    "people leave a page that slow in under 3 seconds.")
+                    f"Homepage responded in {res.load_ms}ms",
+                    f"Your site took {res.load_ms / 1000:.1f}s to start responding.")
         )
 
     # ---- contact & booking paths --------------------------------------- #
@@ -569,7 +572,7 @@ def audit_url(url: str, business_name: str = "") -> AuditResult:
                     "Has tel: but no form and no booking",
                     "Your site is a phone call. There's no form or booking button, "
                     "so anyone who wants to request a job after hours has nothing "
-                    "to click and just bounces.")
+                    "to click.")
         )
     elif has_form and not has_booking:
         res.findings.append(
@@ -643,8 +646,8 @@ def audit_url(url: str, business_name: str = "") -> AuditResult:
         res.findings.append(
             Finding("THIN_CONTENT", "Almost no content", 30,
                     f"Only ~{text_len} characters of visible text",
-                    "Your homepage is essentially empty -- there isn't enough text "
-                    "on it for Google to rank you for anything.")
+                    "Your homepage has very little visible text, which gives "
+                    "search engines less content to work with.")
         )
 
     if "lorem ipsum" in vis_low:
@@ -664,7 +667,7 @@ def audit_url(url: str, business_name: str = "") -> AuditResult:
                 Finding("MIXED_CONTENT", "Insecure assets", 20,
                         f"{len(http_links)} http:// asset references",
                         f"Your site loads {len(http_links)} images or scripts over "
-                        "unencrypted http, which browsers flag as insecure.")
+                        "unencrypted http.")
             )
 
     insecure_form = re.findall(r'<form[^>]*action\s*=\s*["\']http://', html, re.I)
@@ -687,15 +690,14 @@ def audit_url(url: str, business_name: str = "") -> AuditResult:
         res.findings.append(
             Finding("NO_ANALYTICS", "No analytics installed", 12,
                     "No GA/GTM/Clarity/Hotjar markers found",
-                    "Your site has no analytics installed, so you have no idea how "
-                    "many people are actually looking at it.")
+                    "This scan found no common analytics tags on the homepage.")
         )
     if not res.evidence.get("modern_stack") and not legacy and not has_analytics:
         res.findings.append(
             Finding("BARE_BONES", "No analytics and no modern tooling", 10,
                     "No analytics, no known framework, no legacy markers either",
-                    "There's no analytics on your site, so you can't see how many "
-                    "people visit or where they click.")
+                    "This scan found no common analytics tags and no recognized "
+                    "modern framework markers on the homepage.")
         )
 
     # ---- stale copyright ------------------------------------------------ #
@@ -724,8 +726,7 @@ def audit_url(url: str, business_name: str = "") -> AuditResult:
         res.findings.append(
             Finding("NO_PROOF", "No reviews or trust signals on site", 20,
                     "No review widget or trust badge detected",
-                    "Your site shows no Google reviews or trust badges, so visitors "
-                    "get no reassurance before they call you.")
+                    "This scan found no review widget or trust badge on the homepage.")
         )
 
     res.evidence["image_count"] = len(re.findall(r"<img\b", html, re.I))
@@ -774,14 +775,14 @@ def audit_url(url: str, business_name: str = "") -> AuditResult:
                             Finding("ROBOTS_BLOCKS_ALL", "robots.txt blocks all crawlers", 40,
                                     "robots.txt contains 'Disallow: /'",
                                     "Your robots.txt tells search engines not to "
-                                    "index anything on your site, which means you've "
-                                    "dropped out of search results entirely.")
+                                    "crawl the site, which can keep those pages out "
+                                    "of search results.")
                         )
                     continue
                 if not surface.absent:
-                    # We never found out. Saying "you have no ads.txt" because
-                    # the request timed out is exactly the kind of claim that
-                    # discredits the whole report, so nothing is claimed.
+                    # We never found out. Saying a presence file is missing
+                    # because the request timed out is exactly the kind of claim
+                    # that discredits the whole report, so nothing is claimed.
                     continue
                 res.findings.append(
                     Finding(f"NO_{path.replace('.', '_').upper()}", spec["label"], 0,
