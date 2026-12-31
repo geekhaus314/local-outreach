@@ -352,7 +352,7 @@ scraper/
   config.py              markets, trades, blocklists, env config
   http_client.py         retries, caching, SSRF guards, page fetch
   audit.py               site auditor -> health + findings
-  surfaces.py            robots/sitemap/ads.txt/... improvements, zero penalty
+  surfaces.py            robots/sitemap/security.txt/llms.txt improvements, zero penalty
   scoring.py             need/value/opportunity, classification
   dedupe.py              cross-source, cross-market merging
   pipeline.py            orchestration + CSV/JSON output

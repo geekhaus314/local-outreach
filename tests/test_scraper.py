@@ -1087,3 +1087,33 @@ def test_bare_link_claim_still_fires_without_any_og_tags(monkeypatch):
     assert "bare links" in expansion_angle(lead)
 
 
+def test_summary_line_ignores_empty_legacy_stack():
+    """An empty marker list is not a legacy stack. JS treated [] as truthy."""
+    res = AuditResult(url="https://example.com/", reachable=True)
+    res.evidence["legacy_stack"] = []
+    res.evidence["modern_stack"] = []
+    assert "legacy stack" not in res.summary_line()
+
+
+def test_summary_line_reports_legacy_stack_only_when_finding_would():
+    res = AuditResult(url="https://example.com/", reachable=True)
+    res.evidence["legacy_stack"] = ["jquery.min.js"]
+    res.evidence["modern_stack"] = []
+    assert "legacy stack" in res.summary_line()
+
+    mixed = AuditResult(url="https://example.com/", reachable=True)
+    mixed.evidence["legacy_stack"] = ["jquery.min.js"]
+    mixed.evidence["modern_stack"] = ["svelte"]
+    assert "legacy stack" not in mixed.summary_line()
+
+
+def test_ads_txt_is_not_a_local_business_finding():
+    from scraper.surfaces import TEXT_SURFACES
+
+    assert "ads.txt" not in TEXT_SURFACES
+    quotes = " ".join(spec["quote"] for spec in TEXT_SURFACES.values())
+    assert "ads.txt" not in quotes
+    assert "suspend" not in quotes.lower()
+    assert "call ads" not in quotes.lower()
+
+

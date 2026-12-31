@@ -10,20 +10,19 @@ It matters for outreach because a business with a healthy site is not a lost
 lead, it is a lead whose pitch cannot be a defect list. What is left is a short,
 specific, checkable list of things a competent developer would add anyway:
 
-  robots.txt      crawler instructions. Absent means you are asking every bot to
-                  take your whole site on trust.
-  sitemap.xml     the map search engines actually read. Absent on a site with
-                  service-area pages means those pages are being found by luck.
-  ads.txt         Google requires any business running call or lead-gen ads to
-                  declare itself in ads.txt, and will suspend the account if it
-                  does not. A roofer spending on Google Ads without one is
-                  non-compliant today, and does not know it.
+  robots.txt      crawler instructions. Absent means there are no published
+                  rules for what bots may fetch. Search engines can still crawl.
+  sitemap.xml     a list of pages search engines can use. Absent, they can still
+                  follow links, including to service-area pages.
   security.txt    RFC 9116. How to reach someone when a vulnerability turns up.
                   Free credibility with any business that handles payments or
                   customer details, and there is almost never one.
-  llms.txt        the emerging convention for telling AI assistants what a
-                  business actually does and which pages to quote. New enough
-                  that "nobody has this yet" is a real observation.
+  llms.txt        an emerging convention some tools use to learn what a site
+                  covers. New enough that "nobody has this yet" is a real
+                  observation.
+
+ads.txt is intentionally omitted. It is an IAB file for publishers that sell
+ad inventory, not a requirement for local businesses that buy ads.
 
 **Every finding here carries a penalty of zero.** These are improvements, not
 defects. Charging for them would push healthy sites across the
@@ -32,7 +31,7 @@ broken, which is exactly backwards. They inform the pitch; they never move a
 score or a classification.
 
 The fetch of four small text files per site is skipped for sites that are
-already unambiguously broken -- a parked domain does not need an ads.txt audit.
+already unambiguously broken -- a parked domain does not need a presence-file audit.
 """
 
 from __future__ import annotations
@@ -51,25 +50,16 @@ TEXT_SURFACES: dict[str, dict[str, str]] = {
         "label": "No robots.txt",
         "why": "crawler instructions",
         "quote": (
-            "Your site has no robots.txt, so you have no say in what search "
-            "engines are allowed to crawl."
+            "Your site has no robots.txt. Search engines can still crawl the "
+            "site, but there are no published rules for what they may fetch."
         ),
     },
     "sitemap.xml": {
         "label": "No sitemap.xml",
         "why": "a map of your pages for search engines",
         "quote": (
-            "There's no sitemap on your site, which is the file search engines "
-            "use to find pages like your service areas."
-        ),
-    },
-    "ads.txt": {
-        "label": "No ads.txt",
-        "why": "ad compliance and call tracking",
-        "quote": (
-            "There's no ads.txt on your site. If you ever run Google call ads or "
-            "lead-gen campaigns, Google requires you to declare yourself there "
-            "and will suspend the account for it."
+            "There's no sitemap on your site. Search engines can follow links, "
+            "but a sitemap is the file that lists pages such as your service areas."
         ),
     },
     ".well-known/security.txt": {
@@ -84,9 +74,8 @@ TEXT_SURFACES: dict[str, dict[str, str]] = {
         "label": "No llms.txt",
         "why": "guidance for AI assistants",
         "quote": (
-            "Your site has no llms.txt, which is the file that tells AI "
-            "assistants what you actually do and which pages to quote when "
-            "someone asks them for a recommendation. Almost nobody has one yet."
+            "Your site has no llms.txt. That file is an emerging convention "
+            "some tools use to learn what a site covers. Almost nobody has one yet."
         ),
     },
 }
@@ -122,8 +111,8 @@ META_CHECKS: dict[str, dict] = {
         "pattern": re.compile(r'application/ld\+json', re.I),
         "label": "No structured data",
         "quote": (
-            "Your site has no structured data, so Google can't show your hours, "
-            "service area or rating in search results."
+            "Your site has no structured data, so search engines have less "
+            "explicit markup for details such as hours, service area, or reviews."
         ),
     },
 }
